@@ -329,6 +329,9 @@ else if (isAdmin == 0)
         var idUser = await ProtectedSessionStore.GetAsync<int>("userIdStored");
         idUsuarioActual = idUser.Value;
         selectedUsuario = await UsuarioRepo.GetByIdAsync(idUsuarioActual);
+        await LoadLookupsAsync();
+        await LoadIngresosAsync();
+        await LoadEgresosAsync();
         nombreUsuario = nombreUser.Value;
         if (admin.Value == 1)
         {
@@ -341,9 +344,6 @@ else if (isAdmin == 0)
             StateHasChanged();
             await Task.Delay(2000);
         }
-        await LoadLookupsAsync();
-        await LoadIngresosAsync();
-        await LoadEgresosAsync();
     }
 
     protected override async Task OnInitializedAsync()
