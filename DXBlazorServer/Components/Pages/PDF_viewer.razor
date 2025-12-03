@@ -1,0 +1,91 @@
+﻿@using DXBlazorServer.Models
+@using DXBlazorServer.Data
+@using DevExpress.Blazor
+@using DevExpress.Blazor.PdfViewer
+@using System.IO;
+@using System.Reflection
+
+@inject IPagosRecurrentesRepository PagosRecurrentesRepo
+@inject IWebHostEnvironment Env
+
+@page "/pdf_viewer"
+<PageTitle>Visor PDF</PageTitle>
+
+<div class="d-flex align-items-center custom-toast-background">
+    <DxToastProvider Name="Positioning"
+                     MaxToastCount="3"
+                     DisplayTime="@TimeSpan.FromSeconds(5)"
+                     FreezeOnClick="true"
+                     HorizontalAlignment="HorizontalAlignment"
+                     VerticalAlignment="VerticalAlignment"
+                     Width="@Width"
+                     ShowCloseButton="true" />
+</div>
+
+<div id="overviewDemoDropZone" class="card custom-drop-zone rounded-3 w-100 m-0">
+    <span class="drop-file-icon mb-3"></span>
+    <span class="drop-file-label">Drag and Drop File Here</span><span class="m-1">or</span>
+    <DxButton Id="overviewDemoSelectButton"
+              CssClass="m-1"
+              RenderStyle="ButtonRenderStyle.Primary"
+              Text="Select File" />
+</div>
+<DxFileInput @ref="fileInput"
+             AcceptedFileTypes="@ALLOWED_FILE_TYPES"
+             AllowedFileExtensions="@ALLOWED_FILE_TYPES"
+             CssClass="w-100"
+             ExternalDropZoneCssSelector="#overviewDemoDropZone"
+             ExternalDropZoneDragOverCssClass="custom-drop-zone-hover"
+             ExternalSelectButtonCssSelector="#overviewDemoSelectButton"
+             FilesUploading="OnFilesUploading"
+             MaxFileSize="2000000">
+</DxFileInput>
+<DxPdfViewer CssClass="w-100 pdf-viewer" DocumentContent="DocumentContent" />
+
+
+@code {
+
+    //Toast stuff
+    [Inject] IToastNotificationService ToastService { get; set; }
+    static HorizontalAlignment[] HorizontalAlignmentSource { get; set; } = Enum.GetValues<HorizontalAlignment>();
+    static VerticalEdge[] VerticalAlignmentSource { get; set; } = Enum.GetValues<VerticalEdge>();
+    static string[] WidthSource { get; set; } = { "50%", "auto" };
+    HorizontalAlignment HorizontalAlignment { get; set; } = HorizontalAlignment.Right;
+    VerticalEdge VerticalAlignment { get; set; } = VerticalEdge.Top;
+    string Width { get; set; } = WidthSource.First();
+    ToastAnimationType Animation { get; set; } = ToastAnimationType.SlideAndFade;
+
+    private async Task launchToast(string mensaje)
+    {
+        ToastService.ShowToast(new ToastOptions
+        {
+            ProviderName = "Positioning",
+            Title = "Mensaje:",
+            Text = mensaje
+        });
+    }
+
+
+
+
+    readonly List<string> ALLOWED_FILE_TYPES = new List<string> { ".pdf" };
+    DxFileInput fileInput;
+    byte[] DocumentContent { get; set; }
+    protected override void OnInitialized()
+    {
+        Assembly assembly = Assembly.GetExecutingAssembly();
+        using (Stream stream = assembly.GetManifestResourceStream("DXBlazorServer.Components.document.incidencia.pdf"))
+        using (var binaryReader = new BinaryReader(stream))
+            DocumentContent = binaryReader.ReadBytes((int)stream.Length);
+    }
+    protected async Task OnFilesUploading(FilesUploadingEventArgs args)
+    {
+        using (MemoryStream stream = new MemoryStream())
+        {
+            IFileInputSelectedFile file = args.Files[0];
+            await file.OpenReadStream(file.Size).CopyToAsync(stream);
+            DocumentContent = stream.ToArray();
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+}

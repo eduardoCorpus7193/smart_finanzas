@@ -1,0 +1,457 @@
+﻿@using DXBlazorServer.Models
+@using DXBlazorServer.Data
+@using DevExpress.Blazor
+
+@inject IPagosRecurrentesRepository PagosRecurrentesRepo
+@inject IUsuarioRepository UsuarioRepo
+
+@inject NavigationManager Navigation
+@inject ProtectedSessionStorage ProtectedSessionStore
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+
+@page "/"
+<PageTitle>Inicio</PageTitle>
+
+<div class="d-flex align-items-center custom-toast-background">
+    <DxToastProvider Name="Positioning"
+                     MaxToastCount="3"
+                     DisplayTime="@TimeSpan.FromSeconds(5)"
+                     FreezeOnClick="true"
+                     HorizontalAlignment="HorizontalAlignment"
+                     VerticalAlignment="VerticalAlignment"
+                     Width="@Width"
+                     ShowCloseButton="true" />
+</div>
+
+@if (isAdmin == 0)
+{
+    <div class="cssclasLogin">
+        <div class="container">
+            <div class="centered-element">
+                <img src="/images/user.png" alt="user-login" height="220" style="margin-bottom: 25px" />
+                <EditForm EditContext="@editContext" OnValidSubmit="HandleValidSubmit">
+                    <DxFormLayout Data="@model" CssClass="welcome-gridlayout">
+
+                        <DxFormLayoutItem ColSpanMd="12" Caption="Correo:">
+                            <ChildContent Context="itemCtx">
+                                <DxTextBox @bind-Text="@Correo"
+                                           BindValueMode="@BindValueMode"
+                                           InputDelay="@InputDelay"
+                                           style="box-shadow: 2px 2px .5em gray; margin-bottom: 25px;"
+                                           CssClass="mb-2"
+                                           NullText="ejemplo@dominio.com"
+                                           InputId="tbCorreo" />
+                            </ChildContent>
+                        </DxFormLayoutItem>
+
+                        <DxFormLayoutItem ColSpanMd="12" Caption="Contraseña:">
+                            <ChildContent Context="itemCtx">
+                                <DxTextBox @bind-Text="@Contrasena"
+                                           BindValueMode="@BindValueMode"
+                                           InputDelay="@InputDelay"
+                                           Password="true"
+                                           style="box-shadow: 2px 2px .5em gray; margin-bottom: 25px;"
+                                           CssClass="mb-2"
+                                           onkeydown="@HandleKeyDownLogin"
+                                           NullText="***********"
+                                           InputId="tbPassword" />
+                            </ChildContent>
+                        </DxFormLayoutItem>
+                        @if (registro)
+                        {
+                            <DxFormLayoutItem ColSpanMd="6" Caption="Nombre:">
+                                <ChildContent Context="itemCtx">
+                                    <DxTextBox @bind-Text="@Nombre"
+                                               BindValueMode="@BindValueMode"
+                                               style="box-shadow: 2px 2px .5em gray; margin-bottom: 25px;"
+                                               CssClass="mb-2"
+                                               NullText="Juan Perez"
+                                               InputId="tbNombre" />
+
+                                </ChildContent>
+                            </DxFormLayoutItem>
+
+                            <DxFormLayoutItem ColSpanMd="6" Caption="Saldo:">
+                                <ChildContent Context="itemCtx">
+                                    <DxMaskedInput @bind-Value="@Saldo"
+                                                   Mask="@NumericMaskValue"
+                                                   InputId="teSaldo"
+                                                   Width="170px"
+                                                   style="box-shadow: 2px 2px .5em gray;" />
+                                </ChildContent>
+                            </DxFormLayoutItem>
+
+                            <DxFormLayoutItem ColSpanMd="6" Caption="Saldo ahorro:">
+                                <ChildContent Context="itemCtx">
+                                    <DxMaskedInput @bind-Value="@SaldoAhorro"
+                                                   Mask="@NumericMaskValue"
+                                                   InputId="teSaldoAhorro"
+                                                   Width="170px"
+                                                   style="box-shadow: 2px 2px .5em gray;" />
+                                </ChildContent>
+                            </DxFormLayoutItem>
+
+                            <DxFormLayoutItem ColSpanMd="6" Caption="Edad:">
+                                <ChildContent Context="itemCtx">
+                                    <DxSpinEdit @bind-Value="@Edad"
+                                                MinValue="0"
+                                                InputId="seEdad"
+                                                Width="110px"
+                                                onkeydown="@HandleKeyDownRegistrar"
+                                                style="box-shadow: 2px 2px .5em gray;" />
+                                </ChildContent>
+                            </DxFormLayoutItem>
+                        }
+                    </DxFormLayout>
+                    @if (!registro)
+                    {
+                        <div style="margin-top:25px">
+                            <DxButton Text="Inicia sesión"
+                                      Click="login"
+                                      style="margin-right: 10px; margin-bottom: 5px;"
+                                      Enabled="@(Correo is not null && Contrasena is not null)"
+                                      SizeMode="SizeMode.Medium" />
+                            <DxButton Text="Registrarse"
+                                      Click="activarRegistro"
+                                      style="margin-right: 10px; margin-bottom: 5px;"
+                                      SizeMode="SizeMode.Medium" />
+
+                            <p class="demo-text cw-320 mt-3">
+                                Bienvenido: <b>@Correo</b>
+                            </p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="margin-top:25px">
+                            <DxButton Text="Realizar registro"
+                                      Click="registrar"
+                                      style="margin-right: 10px; margin-bottom: 5px;"
+                                      SizeMode="SizeMode.Medium" />
+                            <DxButton Text="Cancelar"
+                                      RenderStyle="ButtonRenderStyle.Danger"
+                                      Click="activarRegistro"
+                                      style="margin-right: 10px; margin-bottom: 5px;"
+                                      SizeMode="SizeMode.Medium" />
+
+                            <p class="demo-text cw-320 mt-3">
+                                Bienvenido: <b>@Correo</b>
+                            </p>
+                        </div>
+                    }
+
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+else if (isAdmin == 1)
+{
+    <div class="main-content">
+        <DxGridLayout CssClass="welcome-gridlayout" RowSpacing="3rem">
+            <Rows>
+                <DxGridLayoutRow Height="auto" Areas="header"></DxGridLayoutRow>
+                <DxGridLayoutRow Height="auto" Areas="cards"></DxGridLayoutRow>
+            </Rows>
+            <Items>
+                <DxGridLayoutItem Area="header" CssClass="title">
+                    <Template>
+                        <div class="title-header-text">¡SmartFinanzas!</div>
+                        <div class="title-content-text">Estas son las opciones disponibles</div>
+                    </Template>
+                </DxGridLayoutItem>
+
+                <DxGridLayoutItem Area="cards" CssClass="welcome-cards">
+                    <Template>
+                        <NavLink class="welcome-card fade-in" href="@UrlGenerator.GetUrl("/usuarios", ToggledSidebar)">
+                            <svg class="welcome-card-img" alt="usuarios card">
+                                <use href="images/user.svg#usuarios"></use>
+                            </svg>
+                            <div class="welcome-card-text">Usuarios</div>
+                            <div class="welcome-card-back"></div>
+                        </NavLink>
+                        <NavLink class="welcome-card fade-in" href="@UrlGenerator.GetUrl("/ingresos_egresos", ToggledSidebar)">
+                            <svg class="welcome-card-img" alt="ingresos y egresos card">
+                                <use href="images/ingresos-egresos.svg#ingresos_egresos"></use>
+                            </svg>
+                            <div class="welcome-card-text">Ingresos / Egresos</div>
+                            <div class="welcome-card-back"></div>
+                        </NavLink>
+                        <NavLink class="welcome-card fade-in" href="@UrlGenerator.GetUrl("/salud_financiera", ToggledSidebar)">
+                            <svg class="welcome-card-img" alt="salud_financiera card">
+                                <use href="images/salud_financiera.svg#salud_financiera"></use>
+                            </svg>
+                            <div class="welcome-card-text">Salud financiera</div>
+                            <div class="welcome-card-back"></div>
+                        </NavLink>
+                        <NavLink class="welcome-card fade-in" onclick="@logout" href="@UrlGenerator.GetUrl("/", ToggledSidebar)">
+                            <svg class="welcome-card-img" alt="logout card">
+                                <use href="images/ingresos-egresos.svg#ingresos_egresos"></use>
+                            </svg>
+                            <div class="welcome-card-text" style="color: #ff0000;">Cerrar sesión</div>
+                            <div class="welcome-card-back"></div>
+                        </NavLink>
+                    </Template>
+                </DxGridLayoutItem>
+            </Items>
+        </DxGridLayout>
+    </div>
+
+}
+else if (isAdmin == 2)
+{
+    <div class="main-content">
+        <DxGridLayout CssClass="welcome-gridlayout" RowSpacing="3rem">
+            <Rows>
+                <DxGridLayoutRow Height="auto" Areas="header"></DxGridLayoutRow>
+                <DxGridLayoutRow Height="auto" Areas="cards"></DxGridLayoutRow>
+            </Rows>
+            <Items>
+                <DxGridLayoutItem Area="header" CssClass="title">
+                    <Template>
+                        <div class="title-header-text">¡SmartFinanzas!</div>
+                        <div class="title-content-text">Estas son las opciones disponibles</div>
+                    </Template>
+                </DxGridLayoutItem>
+
+                <DxGridLayoutItem Area="cards" CssClass="welcome-cards">
+                    <Template>
+                        <NavLink class="welcome-card fade-in" href="@UrlGenerator.GetUrl("/perfil", ToggledSidebar)">
+                            <svg class="welcome-card-img" alt="perfil card">
+                                <use href="images/user.svg#usuarios"></use>
+                            </svg>
+                            <div class="welcome-card-text">Perfil</div>
+                            <div class="welcome-card-back"></div>
+                        </NavLink>
+                        <NavLink class="welcome-card fade-in" href="@UrlGenerator.GetUrl("/ingresos_egresos", ToggledSidebar)">
+                            <svg class="welcome-card-img" alt="perfil card">
+                                <use href="images/user.svg#usuarios"></use>
+                            </svg>
+                            <div class="welcome-card-text">Ingresos y egresos</div>
+                            <div class="welcome-card-back"></div>
+                        </NavLink>
+                        <NavLink class="welcome-card fade-in" onclick="@logout" href="@UrlGenerator.GetUrl("/", ToggledSidebar)">
+                            <svg class="welcome-card-img" alt="logout card">
+                                <use href="images/ingresos-egresos.svg#ingresos_egresos"></use>
+                            </svg>
+                            <div class="welcome-card-text" style="color: #ff0000;">Cerrar sesión</div>
+                            <div class="welcome-card-back"></div>
+                        </NavLink>
+                    </Template>
+                </DxGridLayoutItem>
+            </Items>
+        </DxGridLayout>
+    </div>
+}
+
+
+@code {
+
+    //Toast stuff
+    [Inject] IToastNotificationService ToastService { get; set; }
+    static HorizontalAlignment[] HorizontalAlignmentSource { get; set; } = Enum.GetValues<HorizontalAlignment>();
+    static VerticalEdge[] VerticalAlignmentSource { get; set; } = Enum.GetValues<VerticalEdge>();
+    static string[] WidthSource { get; set; } = { "50%", "auto" };
+    HorizontalAlignment HorizontalAlignment { get; set; } = HorizontalAlignment.Right;
+    VerticalEdge VerticalAlignment { get; set; } = VerticalEdge.Top;
+    string Width { get; set; } = WidthSource.First();
+    ToastAnimationType Animation { get; set; } = ToastAnimationType.SlideAndFade;
+    string nombreUsuario = "";
+
+    [SupplyParameterFromQuery(Name = UrlGenerator.ToggleSidebarName)]
+    public bool ToggledSidebar { get; set; }
+    private List<PagoRecurrente> pagoRecLista = new();
+    private int isAdmin;
+    string cssclassLogin = "";
+
+    private EditContext? editContext;
+
+    private async Task launchToast(string mensaje)
+    {
+        ToastService.ShowToast(new ToastOptions
+        {
+            ProviderName = "Positioning",
+            Title = "Mensaje:",
+            Text = mensaje
+        });
+    }
+
+    private async Task logout()
+    {
+        await ProtectedSessionStore.DeleteAsync("admin");
+        await ProtectedSessionStore.DeleteAsync("userIdStored");
+        await ProtectedSessionStore.DeleteAsync("nombre");
+        Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
+    }
+
+    private async Task HandleKeyDownLogin(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await login();
+        }
+    }
+
+    private async Task HandleKeyDownRegistrar(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await registrar();
+        }
+    }
+
+    private async Task login()
+    {
+        if (string.IsNullOrWhiteSpace(Correo) || string.IsNullOrWhiteSpace(Contrasena))
+        {
+            await launchToast("Ingrese correo y contraseña.");
+            return;
+        }
+
+        Usuario? usuario;
+        try
+        {
+            usuario = await UsuarioRepo.Login(Correo, Contrasena);
+        }
+        catch (Exception ex)
+        {
+            await launchToast("Error al acceder a la base de datos.");
+            return;
+        }
+
+        if (usuario == null)
+        {
+            await launchToast("Usuario o contraseña incorrectos.");
+            return;
+        }
+
+        // Navigate depending on Administrador flag
+        if (usuario.Administrador)
+        {
+            await ProtectedSessionStore.SetAsync("admin", 1);
+            await ProtectedSessionStore.SetAsync("userIdStored", usuario.Id);
+            await ProtectedSessionStore.SetAsync("nombre", usuario.Nombre);
+            var adminn = await ProtectedSessionStore.GetAsync<int>("admin");
+            var userIdd = await ProtectedSessionStore.GetAsync<int>("userIdStored");
+            var nombree = await ProtectedSessionStore.GetAsync<string>("nombre");
+            await launchToast("Inicio de sesión de: " + nombree.ToString + "con ID: " + userIdd.Value);
+            isAdmin = 1;
+            Navigation.NavigateTo("/usuarios");
+        }
+        else
+        {
+            await ProtectedSessionStore.SetAsync("admin", 2);
+            await ProtectedSessionStore.SetAsync("userIdStored", usuario.Id);
+            await ProtectedSessionStore.SetAsync("nombre", usuario.Nombre);
+            var adminn = await ProtectedSessionStore.GetAsync<int>("admin");
+            var userIdd = await ProtectedSessionStore.GetAsync<int>("userIdStored");
+            var nombree = await ProtectedSessionStore.GetAsync<string>("nombre");
+            await launchToast("Inicio de sesión de: " + nombree.ToString + "con ID: " + userIdd.Value);
+            isAdmin = 2;
+            Navigation.NavigateTo("/perfil");
+        }
+        await ProtectedSessionStore.SetAsync("nombre", usuario.Nombre);
+    }
+
+    private async Task registrar()
+    {
+        if (string.IsNullOrWhiteSpace(Correo) || string.IsNullOrWhiteSpace(Contrasena) || string.IsNullOrWhiteSpace(Nombre))
+        {
+            await launchToast("Complete correo, contraseña y nombre para registrarse.");
+            return;
+        }
+
+        var nuevo = new Usuario
+        {
+            Correo = Correo,
+            Contrasena = Contrasena,
+            Nombre = Nombre,
+            Saldo = Saldo,
+            SaldoAhorro = SaldoAhorro,
+            Edad = Edad
+        };
+
+        try
+        {
+            var user = await UsuarioRepo.Registro(nuevo);
+            if (user.Id > 0)
+            {
+                await ProtectedSessionStore.SetAsync("admin", 1);
+                await ProtectedSessionStore.SetAsync("userIdStored", user.Id);
+                await ProtectedSessionStore.SetAsync("nombre", user.Nombre);
+                var adminn = await ProtectedSessionStore.GetAsync<int>("admin");
+                var userIdd = await ProtectedSessionStore.GetAsync<int>("userIdStored");
+                var nombree = await ProtectedSessionStore.GetAsync<string>("nombre");
+                await launchToast("Registro exitoso.");
+                registro = false;
+                Navigation.NavigateTo("/perfil");
+                await ProtectedSessionStore.SetAsync("admin", 2);
+            }
+            else
+            {
+                await launchToast("No se pudo completar el registro.");
+            }
+        }
+        catch (Exception)
+        {
+            await launchToast("Error al guardar el usuario.");
+        }
+    }
+
+    private async void activarRegistro()
+    {
+        registro = !registro;
+    }
+
+    private bool registro = false;
+
+    private async Task HandleValidSubmit()
+    {
+
+    }
+
+    private Usuario model = new()
+    {
+
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firtsRender)
+    {
+
+    }
+
+    protected override void OnInitialized()
+    {
+        editContext = new EditContext(model);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var nombreUser = await ProtectedSessionStore.GetAsync<string>("nombre");
+            nombreUsuario = nombreUser.Value;
+            if (nombreUsuario is not null) cssclassLogin = "hidde";
+            var admin = await ProtectedSessionStore.GetAsync<int>("admin");
+            isAdmin = admin.Value;
+        }
+        catch (Exception e)
+        {
+            await launchToast("Error: " + e);
+        }
+
+    }
+
+    string NumericMaskValue { get; set; } = NumericMask.Currency;
+    string Correo { get; set; } = null;
+    string Contrasena { get; set; } = null;
+    string Nombre { get; set; } = null;
+    decimal Saldo { get; set; }
+    decimal SaldoAhorro { get; set; }
+    int Edad { get; set; }
+    int? InputDelay { get; set; } = 500;
+    BindValueMode BindValueMode { get; set; } = BindValueMode.OnInput;
+    bool BindDelayEnabled { get { return BindValueMode == BindValueMode.OnDelayedInput; } }
+
+
+}

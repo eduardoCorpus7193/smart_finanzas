@@ -1,0 +1,632 @@
+﻿@page "/perfil"
+
+@using DXBlazorServer.Models
+@using DXBlazorServer.Data
+@using DevExpress.Blazor
+
+@inject IIngresoRepository IngresoRepo
+@inject IEgresoRepository EgresoRepo
+@inject IUsuarioRepository UsuarioRepo
+@inject ICatEgresoRepository CatEgresoRepo
+@inject ICatIngresoRepository CatIngresoRepo
+
+@inject NavigationManager Navigation
+@inject ProtectedSessionStorage ProtectedSessionStore
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+
+@inject IPagosRecurrentesRepository PagosRecurrentesRepo
+
+<div class="d-flex align-items-center custom-toast-background">
+    <DxToastProvider Name="Positioning"
+                     MaxToastCount="3"
+                     DisplayTime="@TimeSpan.FromSeconds(5)"
+                     FreezeOnClick="true"
+                     HorizontalAlignment="HorizontalAlignment"
+                     VerticalAlignment="VerticalAlignment"
+                     Width="@Width"
+                     ShowCloseButton="true" />
+</div>
+
+@if (isAdmin != 0)
+{
+
+    <div class="@cssclass">
+        <PageTitle>Perfil de @nombreUsuario</PageTitle>
+
+        <div class="main-content">
+            <DxGridLayout CssClass="welcome-gridlayout" RowSpacing="3rem">
+                <Rows>
+                    <DxGridLayoutRow Height="auto" Areas="header"></DxGridLayoutRow>
+                    <DxGridLayoutRow Height="auto" Areas="cards"></DxGridLayoutRow>
+                </Rows>
+                <Items>
+                    <DxGridLayoutItem Area="header" CssClass="title">
+                        <Template>
+                            <div class="title-header-text">Bienvenido(a) @nombreUsuario</div>
+                            <div class="title-content-text">
+                                Saldo disponible: @(selectedUsuario is null ? string.Empty : selectedUsuario.Saldo.ToString("C")) <br>
+                                Saldo en ahorro: @(selectedUsuario is null ? string.Empty : selectedUsuario.SaldoAhorro.ToString("C"))
+                            </div>
+                        </Template>
+                    </DxGridLayoutItem>
+
+                    <DxGridLayoutItem Area="cards" CssClass="welcome-cards">
+                        <Template>
+                            <NavLink class="centered-element">
+                                <div class="container">
+                                    <div class="centered-element">
+
+                                        <DxChart Data="Transactions"
+                                                 Width="100%"
+                                                 LabelOverlap="ChartLabelOverlap.Hide">
+                                            <DxChartLineSeries Name="Ingresos"
+                                                               T="TransactionDto"
+                                                               TArgument="DateTime"
+                                                               TValue="decimal"
+                                                               ArgumentField="si => new DateTime(si.Fecha.Year, si.Fecha.Month, si.Fecha.Day)"
+                                                               ValueField="si => si.Importe"
+                                                               SummaryMethod="Enumerable.Sum"
+                                                               Filter='si => si.Tipo == "Ingreso" '
+                                                               HoverMode="ChartContinuousSeriesHoverMode.None">
+                                                <DxChartSeriesPoint Visible=false
+                                                                    HoverMode="ChartSeriesPointHoverMode.None" />
+                                                <DxChartSeriesLabel Visible=false
+                                                                    ValueFormat="ChartElementFormat.Decimal(10)" />
+                                            </DxChartLineSeries>
+                                            <DxChartLineSeries Name="Egresos"
+                                                               T="TransactionDto"
+                                                               TArgument="DateTime"
+                                                               TValue="decimal"
+                                                               ArgumentField="si => new DateTime(si.Fecha.Year, si.Fecha.Month, si.Fecha.Day)"
+                                                               ValueField="si => si.Importe"
+                                                               SummaryMethod="Enumerable.Sum"
+                                                               Filter='si => si.Tipo== "Egreso"'
+                                                               HoverMode="ChartContinuousSeriesHoverMode.None">
+                                                <DxChartSeriesPoint Visible=false
+                                                                    HoverMode="ChartSeriesPointHoverMode.None" />
+                                                <DxChartSeriesLabel Visible=false
+                                                                    ValueFormat="ChartElementFormat.Decimal(10)" />
+                                            </DxChartLineSeries>
+                                            <DxChartLegend Position="RelativePosition.Outside"
+                                                           HorizontalAlignment="HorizontalAlignment.Right" />
+                                            <DxChartTooltip Enabled="true">
+                                                @context.Point.Render((seriesPoint) =>
+                                                @<div style="margin: 0.75rem">
+                                                <div>@seriesPoint.SeriesName</div>
+                                                <span>@($"{seriesPoint.Argument: MMMM yyyy}: ")</span>
+                                                <span>@($"{seriesPoint.Value: $0,.0}K")</span>
+                                            </div>
+                                                                                        )
+                                        </DxChartTooltip>
+                                    </DxChart>
+
+                                    <div>Comparativa ingresos egresos</div>
+                                </div>
+                            </div>
+                        </NavLink>
+                        <NavLink class="centered-element">
+
+                            <div class="container">
+                                <div class="centered-element">
+
+                                    <DxChart Data="BalanceSeries"
+                                             Width="100%"
+                                             LabelOverlap="ChartLabelOverlap.Hide">
+                                        <DxChartLineSeries Name="Balance de saldo"
+                                                           T="BalancePoint"
+                                                           TArgument="DateTime"
+                                                           TValue="decimal"
+                                                           ArgumentField="si => new DateTime(si.Date.Year, si.Date.Month, si.Date.Day)"
+                                                           ValueField="si => si.Balance"
+                                                           SummaryMethod="Enumerable.Sum"
+                                                           HoverMode="ChartContinuousSeriesHoverMode.None">
+                                            <DxChartSeriesPoint Visible=false
+                                                                HoverMode="ChartSeriesPointHoverMode.None" />
+                                            <DxChartSeriesLabel Visible=false
+                                                                ValueFormat="ChartElementFormat.Decimal(10)" />
+                                        </DxChartLineSeries>
+                                        <DxChartLegend Position="RelativePosition.Outside"
+                                                       HorizontalAlignment="HorizontalAlignment.Right" />
+                                        <DxChartTooltip Enabled="true">
+                                            @context.Point.Render((seriesPoint) =>
+                                                                                        @<div style="margin: 0.75rem">
+                                                <div>@seriesPoint.SeriesName</div>
+                                                <span>@($"{seriesPoint.Argument: MMMM yyyy}: ")</span>
+                                                <span>@($"{seriesPoint.Value: $0,.0}K")</span>
+                                            </div>
+                                                                                        )
+                                        </DxChartTooltip>
+                                    </DxChart>
+
+                                    <div>Detalle del saldo a traves del tiempo</div>
+                                </div>
+                            </div>
+                        </NavLink>
+
+                        <NavLink class="centered-element">
+
+                            <div class="containerGrid">
+                                <div class="centered-element">
+
+                                    <h3>Movimientos</h3>
+                                    <div class="@cssclass">
+                                        <DxGrid Data="Transactions"
+                                                ShowFilterRow="true"
+                                                ShowPager="true"
+                                                PageSize="7"
+                                                TextWrapEnabled="false"
+                                                ColumnResizeMode="GridColumnResizeMode.NextColumn">
+                                            <Columns>
+                                                <DxGridDataColumn FieldName="Fecha" Caption="Fecha" DisplayFormat="g" SortOrder="GridColumnSortOrder.Descending" Width="25%" />
+                                                <DxGridDataColumn FieldName="Tipo" Caption="Tipo" Width="25%" />
+                                                <DxGridDataColumn FieldName="Importe" Caption="Importe" DisplayFormat="c" Width="25%" />
+                                                <DxGridDataColumn FieldName="Categoria" Caption="Categoría" Width="25%" />
+                                            </Columns>
+                                        </DxGrid>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </NavLink>
+
+                        <NavLink class="centered-element">
+
+                            <div class="containerPagos">
+                                <div class="centered-element">
+
+                                            <div class="e-sub">Transfiere parte del saldo del usuario seleccionado a su ahorro.</div>
+
+
+                                            <!-- Editor numérico que asigna valor a transferAmount.
+                                                - Min = 0 previene números negativos.
+                                                - DisplayFormat = "n2" dos decimales.
+                                              -->
+                                            <DxSpinEdit @bind-Value="transferAmount"
+                                                        Min="0"
+                                                        Increment="1m"
+                                                        DisplayFormat="n2"
+                                                        CssClass="w-100" />
+
+                                            @* Muestra los balances. *@
+                                            <div class="dx-hint @cssclass">
+                                                Saldo disponible: @(selectedUsuario is null ? string.Empty : selectedUsuario.Saldo.ToString("C")) <br>
+                                                Saldo en ahorro: @(selectedUsuario is null ? string.Empty : selectedUsuario.SaldoAhorro.ToString("C"))
+                                            </div>
+
+                                            <div class="cbxMod">
+                                                <DxButton Text="Mover a ahorro"
+                                                          Click="HandleTransferToSavings"
+                                                          Enabled="@(selectedUsuario is not null)"
+                                                          style="margin-right: 10px; margin-bottom: 5px;"
+                                                          SizeMode="SizeMode.Medium" />
+                                                <DxButton Text="Sacar del ahorro"
+                                                          Click="HandleWithdrawFromSavings"
+                                                          Enabled="@(selectedUsuario is not null)"
+                                                          style="margin-right: 10px; margin-bottom: 5px;"
+                                                          SizeMode="SizeMode.Medium" />
+                                                <DxButton Text="Agregar pago recurrente"
+                                                          Click="@(() => PopupVisible = true)"
+                                                          Enabled="@(selectedUsuario is not null)"
+                                                          style="margin-right: 10px; margin-bottom: 5px;"
+                                                          SizeMode="SizeMode.Medium " />
+                                            </div>
+                                            <div class="cbxMod">
+                                                <DxButton Text="Limpiar"
+                                                          ButtonType="Normal"
+                                                          Enabled="@(selectedUsuario is not null)"
+                                                          Click="ClearTransferForm" />
+                                            </div>
+
+                                            @switch (porcentaje)
+                        {
+                            case <= 10:
+                                <p class="e-name">🔴 Malo (Saldo menor al 10% ) el porcentaje de ahorro de @selectedUsuario.Nombre es de @porcentaje %</p>
+                                break;
+                            case < 25:
+                                <p class="e-name">🟠 Regular (Saldo entre 10% y 25% de ingresos) el porcentaje de ahorro de @selectedUsuario.Nombre es de @porcentaje %</p>
+                                break;
+                            case >= 25:
+                                <p class="e-name">🟢 Bueno (Saldo mayor al 25% de ingresos), el porcentaje de ahorro de @selectedUsuario.Nombre es de @porcentaje %</p>
+                                break;
+                        }
+                                            @* Muestra mensajes de lo esta sucediendo en el sistema. *@
+                                            @if (!string.IsNullOrEmpty(transferMessage))
+                                                {
+                                                    <div class="dx-message">@transferMessage</div>
+                                                }
+
+                                    </div>
+                                </div>
+                            </NavLink>
+
+                        </Template>
+                    </DxGridLayoutItem>
+                </Items>
+            </DxGridLayout>
+        </div>
+    </div>
+
+
+
+}
+else if (isAdmin == 0)
+{
+    <div class="@cssclassError">
+        <PageTitle>Redirigiendo</PageTitle>
+        <h1>Inicia sesión para ver tu información</h1>
+
+        <p>Redireccionando</p>
+    </div>
+}
+@code {
+    //Toast stuff
+    [Inject] IToastNotificationService ToastService { get; set; }
+    static HorizontalAlignment[] HorizontalAlignmentSource { get; set; } = Enum.GetValues<HorizontalAlignment>();
+    static VerticalEdge[] VerticalAlignmentSource { get; set; } = Enum.GetValues<VerticalEdge>();
+    static string[] WidthSource { get; set; } = { "50%", "auto" };
+    HorizontalAlignment HorizontalAlignment { get; set; } = HorizontalAlignment.Right;
+    VerticalEdge VerticalAlignment { get; set; } = VerticalEdge.Top;
+    string Width { get; set; } = WidthSource.First();
+    ToastAnimationType Animation { get; set; } = ToastAnimationType.SlideAndFade;
+    private List<catIngreso> categoriasIngreso = new();
+    private List<catEgreso> categoriasEgreso = new();
+
+    [SupplyParameterFromQuery(Name = UrlGenerator.ToggleSidebarName)]
+    public bool ToggledSidebar { get; set; }
+    private List<PagoRecurrente> pagoRecLista = new();
+    private decimal porcentaje;
+
+    private List<TransactionDto> Transactions { get; set; } = new();
+    IEnumerable<Ingreso> ingresosData;
+    bool showSeriesPointMarkers = false;
+    bool showSeriesLabels = false;
+    bool PopupVisible { get; set; }
+
+    // Campos para guardar las transferencias
+    private decimal transferAmount;
+    private DateTime transferDate = DateTime.Today;
+    private string transferMessage = string.Empty;
+
+    private Usuario? selectedUsuario;
+    private int isAdmin;
+    private string nombreUsuario = "";
+    int idUsuarioActual;
+    string cssclass = "hidde";
+    string cssclassError = "hidde";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        // Safe place to call ProtectedSessionStorage because JS interop is available here
+        var adminResult = await ProtectedSessionStore.GetAsync<int>("admin");
+        var nombreResult = await ProtectedSessionStore.GetAsync<string>("nombre");
+        var idUserResult = await ProtectedSessionStore.GetAsync<int>("userIdStored");
+
+        // Use Value with null/zero checks
+        isAdmin = adminResult.Success ? adminResult.Value : 0;
+        var nombreValue = nombreResult.Success ? (nombreResult.Value ?? string.Empty) : string.Empty;
+        idUsuarioActual = idUserResult.Success ? idUserResult.Value : 0;
+        selectedUsuario = await UsuarioRepo.GetByIdAsync(idUsuarioActual);
+        if (!string.IsNullOrEmpty(nombreValue) && idUsuarioActual > 0)
+        {
+            nombreUsuario = nombreValue.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+            categoriasIngreso = (await CatIngresoRepo.GetAllAsync())?.ToList() ?? new List<catIngreso>();
+            categoriasEgreso = (await CatEgresoRepo.GetAllAsync())?.ToList() ?? new List<catEgreso>();
+            ingresosData = await IngresoRepo.FindByUserIdAsync(idUsuarioActual);
+            await LoadTransactionsAsync(idUsuarioActual);
+            BalanceSeries = (await BuildBalanceSeriesAsync(idUsuarioActual)).ToList();
+            porcentaje = Math.Round(((selectedUsuario.SaldoAhorro / selectedUsuario.Saldo) * 100), 2);
+        }
+        else
+        {
+            isAdmin = 0;
+            await Task.Delay(800);
+            Navigation.NavigateTo("/");
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task<decimal> getUserSaldo(int userid)
+    {
+        var saldoUsuario = await UsuarioRepo.GetSaldoAsync(userid);
+        return (decimal)saldoUsuario;
+    }
+
+    private async Task launchToast(string mensaje)
+    {
+        ToastService.ShowToast(new ToastOptions
+        {
+            ProviderName = "Positioning",
+            Title = "Mensaje:",
+            Text = mensaje
+        });
+    }
+
+    private async Task LoadTransactionsAsync(int? usuarioId)
+    {
+        IEnumerable<Ingreso> ingresos;
+        IEnumerable<Egreso> egresos;
+
+        if (usuarioId == null)
+        {
+            ingresos = await IngresoRepo.GetAllAsync();
+            egresos = await EgresoRepo.GetAllAsync();
+        }
+        else
+        {
+            ingresos = await IngresoRepo.FindByUserIdAsync(usuarioId.Value);
+            egresos = await EgresoRepo.FindByUserIdAsync(usuarioId.Value);
+        }
+
+        // Usa TransactionDto para guardar la información de los ingresos
+        var ingresosDtos = (ingresos ?? Enumerable.Empty<Ingreso>()).Select(i => new TransactionDto
+        {
+            Id = i.Id,
+            Fecha = i.Fecha,
+            Importe = i.CantidadIngreso,
+            Tipo = "Ingreso",
+            Categoria = categoriasIngreso.FirstOrDefault(c => c.Id == i.IdCategoria)?.CategoriaIngreso ?? i.IdCategoria.ToString(),
+            UsuarioId = i.IdUsuario
+        });
+
+        // Usa TransactionDto para guardar la información de los egresos
+        var egresosDtos = (egresos ?? Enumerable.Empty<Egreso>()).Select(e => new TransactionDto
+        {
+            Id = e.Id,
+            Fecha = e.Fecha,
+            Importe = e.CantidadEgreso,
+            Tipo = "Egreso",
+            Categoria = categoriasEgreso.FirstOrDefault(c => c.Id == e.IdCategoria)?.CategoriaEgreso ?? e.IdCategoria.ToString(),
+            UsuarioId = e.IdUsuario
+        });
+
+        // Combina los egresos e ingresos y los ordena por fecha
+        Transactions = ingresosDtos
+                .Concat(egresosDtos)
+                .OrderByDescending(t => t.Fecha)
+                .ToList();
+
+        StateHasChanged();
+    }
+
+    // Serie de saldo calculada
+    private IEnumerable<BalancePoint> BalanceSeries { get; set; } = Array.Empty<BalancePoint>();
+
+    // Construye la serie del saldo a partir de Transactions y el saldo actual del usuario.
+    // - Agrupa por día
+    // - Calcula el neto diario (ingresos - egresos)
+    // - Computa saldo inicial = saldoActual - suma(neto diario)
+    // - Recorre ascendentemente para obtener el saldo acumulado por día
+    private async Task<IEnumerable<BalancePoint>> BuildBalanceSeriesAsync(int usuarioId)
+    {
+        if (Transactions == null || !Transactions.Any())
+            return Array.Empty<BalancePoint>();
+
+        // Agrupar transacciones por fecha (día)
+        var dailyNet = Transactions
+                .GroupBy(t => t.Fecha.Date)
+                .OrderBy(g => g.Key)
+                .Select(g => new { Date = g.Key, Net = g.Sum(t => t.Tipo == "Ingreso" ? t.Importe : -t.Importe) })
+                .ToList();
+
+        if (!dailyNet.Any())
+            return Array.Empty<BalancePoint>();
+
+        // Obtener saldo actual
+        decimal saldoActual = await getUserSaldo(usuarioId);
+
+        // Suma neta total desde el primer registro hasta el último
+        decimal totalNet = dailyNet.Sum(d => d.Net);
+
+
+        // El saldo "inicial" en la fecha del primer registro (antes de aplicar net del primer día)
+        // lo calculamos como saldoActual - totalNet. Entonces, después de aplicar el net del primer día
+        // el saldo será initial + netFirstDay.
+        decimal initialBalance = saldoActual - totalNet;
+
+        var result = new List<BalancePoint>();
+        decimal cumulative = 0m;
+        foreach (var d in dailyNet)
+        {
+            cumulative += d.Net;
+            decimal balanceAtDate = initialBalance + cumulative;
+            result.Add(new BalancePoint
+            {
+                Date = d.Date,
+                Balance = balanceAtDate,
+                NetChange = d.Net
+            });
+        }
+
+        return result;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        cssclass = "fade-in";
+    }
+
+    // Helper mapping via reflection (robust if grid model is domain object or TransactionDto)
+    private TransactionDto MapToTransactionDto(object obj)
+    {
+        if (obj == null) return null;
+        if (obj is TransactionDto td) return td;
+
+        var type = obj.GetType();
+        int id = GetInt(type, obj, "Id");
+        DateTime fecha = GetDate(type, obj, "Fecha") ?? DateTime.Now;
+        decimal importe = GetDecimal(type, obj, "Importe", "CantidadIngreso", "CantidadEgreso");
+        string tipo = GetString(type, obj, "Tipo");
+        if (string.IsNullOrEmpty(tipo))
+        {
+            // try to infer from properties (positive import -> Ingreso)
+            tipo = importe >= 0 ? "Ingreso" : "Egreso";
+        }
+        string categoria = GetString(type, obj, "Categoria") ?? "";
+        int usuarioId = GetInt(type, obj, "UsuarioId", "IdUsuario", "UserId");
+
+        return new TransactionDto
+        {
+            Id = id,
+            Fecha = fecha,
+            Importe = importe,
+            Tipo = tipo,
+            Categoria = categoria,
+            UsuarioId = usuarioId
+        };
+    }
+
+    private int GetInt(Type type, object obj, params String[] names)
+    {
+        foreach (var n in names)
+        {
+            var p = type.GetProperty(n);
+            if (p == null) continue;
+            var v = p.GetValue(obj);
+            if (v == null) continue;
+            if (v is int i) return i;
+            if (v is long l) return (int)l;
+            if (int.TryParse(v.ToString(), out var parsed)) return parsed;
+        }
+        return 0;
+    }
+
+    private decimal GetDecimal(Type type, object obj, params String[] names)
+    {
+        foreach (var n in names)
+        {
+            var p = type.GetProperty(n);
+            if (p == null) continue;
+            var v = p.GetValue(obj);
+            if (v == null) continue;
+            if (v is decimal d) return d;
+            if (v is double db) return (decimal)db;
+            if (v is int i) return i;
+            if (decimal.TryParse(v.ToString(), out var parsed)) return parsed;
+        }
+        return 0m;
+    }
+
+    private string GetString(Type type, object obj, params String[] names)
+    {
+        foreach (var n in names)
+        {
+            var p = type.GetProperty(n);
+            if (p == null) continue;
+            var v = p.GetValue(obj);
+            if (v == null) continue;
+            return v.ToString();
+        }
+        return null;
+    }
+
+    private DateTime? GetDate(Type type, object obj, params String[] names)
+    {
+        foreach (var n in names)
+        {
+            var p = type.GetProperty(n);
+            if (p == null) continue;
+            var v = p.GetValue(obj);
+            if (v == null) continue;
+            if (v is DateTime dt) return dt;
+            if (DateTime.TryParse(v.ToString(), out var parsed)) return parsed;
+        }
+        return null;
+    }
+
+    private class TransactionDto
+    {
+        public int Id { get; set; }
+        public DateTime Fecha { get; set; }
+        public decimal Importe { get; set; }            // positivo = ingreso, negativo = gasto
+        public string Tipo { get; set; } = string.Empty; // "Ingreso" o "Egreso"
+        public string Categoria { get; set; } = string.Empty; // nombre de categoria (no id)
+        public int UsuarioId { get; set; } // id usuario
+    }
+
+    private class BalancePoint
+    {
+        public DateTime Date { get; set; }
+        public decimal Balance { get; set; }
+        public decimal NetChange { get; set; }
+    }
+
+    #region Movimientos de ahorro
+    // ========= Sacar de ahorros ==========
+    private void HandleWithdrawFromSavings()
+    {
+        // Limpiar el mensaje anterior
+        transferMessage = string.Empty;
+
+        // Valida los datos ingresados
+
+        if (transferAmount <= 0)
+        {
+            launchToast("El monto debe ser mayor que cero.");
+            return;
+        }
+        if (transferAmount > selectedUsuario.SaldoAhorro)
+        {
+            launchToast("El monto supera el saldo del ahorro disponible del usuario.");
+            return;
+        }
+
+        // Actualiza los datos solo en memoria (en selectedUsuario)
+        selectedUsuario.Saldo += transferAmount;
+        selectedUsuario.SaldoAhorro -= transferAmount;
+
+        // Envía el saldo retirado como negativo para que se reste del ahorro y se sume en el saldo normal
+        UsuarioRepo.TransaccionEnAhorroAsync(selectedUsuario.Id, -transferAmount);
+
+        transferMessage = $"Se movieron {transferAmount:C} del ahorro de {selectedUsuario.Nombre} al saldo normal.";
+
+        transferAmount = 0;
+        StateHasChanged();
+    }
+
+    // ========= Mover a ahorros ==========
+    private void HandleTransferToSavings()
+    {
+        transferMessage = string.Empty;
+
+
+        if (transferAmount <= 0)
+        {
+            launchToast("El monto debe ser mayor que cero.");
+            StateHasChanged();
+            return;
+        }
+        if (transferAmount > selectedUsuario.Saldo)
+        {
+            launchToast("El monto supera el saldo disponible del usuario.");
+            StateHasChanged();
+            return;
+        }
+
+        selectedUsuario.Saldo -= transferAmount;
+        selectedUsuario.SaldoAhorro += transferAmount;
+
+        UsuarioRepo.TransaccionEnAhorroAsync(selectedUsuario.Id, transferAmount);
+
+        transferMessage = $"Se movieron {transferAmount:C} a ahorro para {selectedUsuario.Nombre}.";
+
+        transferAmount = 0;
+
+        StateHasChanged();
+        //ToastRenderStyle.Danger("Error");
+        //ShouldRender();
+    }
+
+    // ========= Limpiar el formulario ==========
+    private void ClearTransferForm()
+    {
+        transferAmount = 0;
+        transferDate = DateTime.Today;
+        transferMessage = string.Empty;
+
+    }
+    #endregion
+}

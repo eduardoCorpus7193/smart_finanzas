@@ -1,0 +1,634 @@
+﻿@page "/ingresos_egresos"
+@using DXBlazorServer.Models
+@using DXBlazorServer.Models.Dto
+@using DXBlazorServer.Data
+@using DevExpress.Blazor
+@using Microsoft.AspNetCore.Components.Forms
+@inject IIngresoRepository IngresoRepo
+@inject IEgresoRepository EgresoRepo
+@inject ICatIngresoRepository CatIngresoRepo
+@inject ICatEgresoRepository CatEgresoRepo
+@inject IUsuarioRepository UsuarioRepo
+@inject IJSRuntime JS
+
+
+@inject NavigationManager Navigation
+@inject ProtectedSessionStorage ProtectedSessionStore
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+
+<PageTitle>Ingresos y egresos</PageTitle>
+
+@if (isAdmin == 1)
+{
+
+    <h1>Ingresos y egresos</h1>
+    <p>Registra, edita, observa y elimina los ingresos y egresos por usuario.</p>
+
+    <h2>Ingresos</h2>
+    <div class="grid-container mt-4 fade-in">
+        <DxGrid @ref="Grid"
+                Data="@DatosIngresos"
+                PageSize="15"
+                EditMode="GridEditMode.PopupEditForm"
+                ShowFilterRow="true"
+                ColumnResizeMode="GridColumnResizeMode.NextColumn"
+                TextWrapEnabled="false"
+                ShowPager="true"
+                CustomizeEditModel="Grid_CustomizeEditModelIngreso"
+                EditModelSaving="Grid_EditModelSavingIngreso"
+                DataItemDeleting="Grid_DataItemDeletingIngreso">
+            <Columns>
+                <DxGridCommandColumn Width="160px" />
+                <DxGridDataColumn FieldName="Id" Caption="ID" Width="60px" />
+                <DxGridDataColumn FieldName="CantidadIngreso" Caption="Cantidad ingreso" />
+                <DxGridDataColumn FieldName="Fecha" Caption="Fecha del ingreso" DisplayFormat="d" />
+                <DxGridDataColumn FieldName="UsuarioNombre" Caption="Usuario" />
+                <DxGridDataColumn FieldName="CategoriaNombre" Caption="Categoria" />
+            </Columns>
+
+            <EditFormTemplate Context="EditFormContext">
+                @{
+                    var ingresoDto = (IngresoDto)EditFormContext.EditModel;
+                }
+                <DxFormLayout CssClass="w-100">
+                    <DxFormLayoutItem Caption="Cantidad del ingreso:" ColSpanMd="12">
+                        @EditFormContext.GetEditor("CantidadIngreso")
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Fecha del ingreso:" ColSpanMd="12">
+                        @EditFormContext.GetEditor("Fecha")
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Usuario:" ColSpanMd="12">
+                        <DxComboBox Data="@usuarios"
+                                    ValueFieldName="Id"
+                                    TextFieldName="Nombre"
+                                    @bind-Value="ingresoDto.IdUsuario"
+                                    NullText="Seleccione usuario" />
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Categoria:" ColSpanMd="12">
+                        <DxComboBox Data="@categoriasIngreso"
+                                    ValueFieldName="Id"
+                                    TextFieldName="CategoriaIngreso"
+                                    @bind-Value="ingresoDto.IdCategoria"
+                                    NullText="Seleccione categoría" />
+                    </DxFormLayoutItem>
+                </DxFormLayout>
+            </EditFormTemplate>
+        </DxGrid>
+
+        <DxPopup @bind-Visible="showSuccessPopup"
+                 HeaderText="@popupTitle"
+                 ShowCloseButton="true"
+                 CloseOnOutsideClick="true"
+                 Width="420px"
+                 BodyText="@successMessage">
+            <FooterTemplate>
+                <DxButton Text="OK" Click="@OnPopupOk" />
+            </FooterTemplate>
+        </DxPopup>
+    </div>
+
+    @* 
+//
+//  Tabla para egresos
+//
+*@
+
+    <h2>Egresos</h2>
+    <div class="grid-container mt-4 fade-in">
+        <DxGrid @ref="Grid"
+                Data="@DatosEgresos"
+                PageSize="15"
+                EditMode="GridEditMode.PopupEditForm"
+                ShowFilterRow="true"
+                ColumnResizeMode="GridColumnResizeMode.NextColumn"
+                TextWrapEnabled="false"
+                ShowPager="true"
+                CustomizeEditModel="Grid_CustomizeEditModelEgreso"
+                EditModelSaving="Grid_EditModelSavingEgreso"
+                DataItemDeleting="Grid_DataItemDeletingEgreso">
+            <Columns>
+                <DxGridCommandColumn Width="160px" />
+                <DxGridDataColumn FieldName="Id" Caption="ID" Width="60px" />
+                <DxGridDataColumn FieldName="CantidadEgreso" Caption="Cantidad egreso" />
+                <DxGridDataColumn FieldName="Fecha" Caption="Fecha del egreso" DisplayFormat="d" />
+                <DxGridDataColumn FieldName="UsuarioNombre" Caption="Usuario" />
+                <DxGridDataColumn FieldName="CategoriaNombre" Caption="Categoria" />
+            </Columns>
+
+            <EditFormTemplate Context="EditFormContext">
+                @{
+                    var egresoDto = (EgresoDto)EditFormContext.EditModel;
+                }
+                <DxFormLayout CssClass="w-100">
+                    <DxFormLayoutItem Caption="Cantidad del egreso:" ColSpanMd="12">
+                        @EditFormContext.GetEditor("CantidadEgreso")
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Fecha del egreso:" ColSpanMd="12">
+                        @EditFormContext.GetEditor("Fecha")
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Usuario:" ColSpanMd="12">
+                        <DxComboBox Data="@usuarios"
+                                    ValueFieldName="Id"
+                                    TextFieldName="Nombre"
+                                    @bind-Value="egresoDto.IdUsuario"
+                                    NullText="Seleccione usuario" />
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Categoria:" ColSpanMd="12">
+                        <DxComboBox Data="@categoriasEgreso"
+                                    ValueFieldName="Id"
+                                    TextFieldName="CategoriaEgreso"
+                                    @bind-Value="egresoDto.IdCategoria"
+                                    NullText="Seleccione categoría" />
+                    </DxFormLayoutItem>
+                </DxFormLayout>
+            </EditFormTemplate>
+        </DxGrid>
+
+        <DxPopup @bind-Visible="showSuccessPopup"
+                 HeaderText="@popupTitle"
+                 ShowCloseButton="true"
+                 CloseOnOutsideClick="true"
+                 Width="420px"
+                 BodyText="@successMessage">
+            <FooterTemplate>
+                <DxButton Text="OK" Click="@OnPopupOk" />
+            </FooterTemplate>
+        </DxPopup>
+    </div>
+}
+else if (isAdmin == 2)
+{
+    <h1>Ingresos y egresos</h1>
+    <p>Registra, edita, observa y elimina los ingresos y egresos por usuario.</p>
+
+    <h2>Ingresos</h2>
+    <div class="grid-container mt-4 fade-in">
+        <DxGrid @ref="Grid"
+                Data="@DatosIngresos"
+                PageSize="15"
+                EditMode="GridEditMode.PopupEditForm"
+                ShowFilterRow="true"
+                ColumnResizeMode="GridColumnResizeMode.NextColumn"
+                TextWrapEnabled="false"
+                ShowPager="true"
+                CustomizeEditModel="Grid_CustomizeEditModelIngreso"
+                EditModelSaving="Grid_EditModelSavingIngreso"
+                DataItemDeleting="Grid_DataItemDeletingIngreso">
+            <Columns>
+                <DxGridCommandColumn Width="160px" />
+                <DxGridDataColumn FieldName="Id" Caption="ID" Width="60px" />
+                <DxGridDataColumn FieldName="CantidadIngreso" Caption="Cantidad ingreso" />
+                <DxGridDataColumn FieldName="Fecha" Caption="Fecha del ingreso" DisplayFormat="d" />
+                <DxGridDataColumn FieldName="UsuarioNombre" Caption="Usuario" />
+                <DxGridDataColumn FieldName="CategoriaNombre" Caption="Categoria" />
+            </Columns>
+
+            <EditFormTemplate Context="EditFormContext">
+                @{
+                    var ingresoDto = (IngresoDto)EditFormContext.EditModel;
+                }
+                <DxFormLayout CssClass="w-100">
+                    <DxFormLayoutItem Caption="Cantidad del ingreso:" ColSpanMd="12">
+                        @EditFormContext.GetEditor("CantidadIngreso")
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Fecha del ingreso:" ColSpanMd="12">
+                        @EditFormContext.GetEditor("Fecha")
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Usuario:" ColSpanMd="12">
+                        <DxComboBox Data="@usuarios"
+                                    ValueFieldName="Id"
+                                    TextFieldName="Nombre"
+                                    @bind-Value="ingresoDto.IdUsuario"
+                                    NullText="Seleccione usuario" />
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Categoria:" ColSpanMd="12">
+                        <DxComboBox Data="@categoriasIngreso"
+                                    ValueFieldName="Id"
+                                    TextFieldName="CategoriaIngreso"
+                                    @bind-Value="ingresoDto.IdCategoria"
+                                    NullText="Seleccione categoría" />
+                    </DxFormLayoutItem>
+                </DxFormLayout>
+            </EditFormTemplate>
+        </DxGrid>
+
+        <DxPopup @bind-Visible="showSuccessPopup"
+                 HeaderText="@popupTitle"
+                 ShowCloseButton="true"
+                 CloseOnOutsideClick="true"
+                 Width="420px"
+                 BodyText="@successMessage">
+            <FooterTemplate>
+                <DxButton Text="OK" Click="@OnPopupOk" />
+            </FooterTemplate>
+        </DxPopup>
+    </div>
+
+    @* 
+//
+//  Tabla para egresos
+//
+*@
+
+    <h2>Egresos</h2>
+    <div class="grid-container mt-4 fade-in">
+        <DxGrid @ref="Grid"
+                Data="@DatosEgresos"
+                PageSize="15"
+                EditMode="GridEditMode.PopupEditForm"
+                ShowFilterRow="true"
+                ColumnResizeMode="GridColumnResizeMode.NextColumn"
+                TextWrapEnabled="false"
+                ShowPager="true"
+                CustomizeEditModel="Grid_CustomizeEditModelEgreso"
+                EditModelSaving="Grid_EditModelSavingEgreso"
+                DataItemDeleting="Grid_DataItemDeletingEgreso">
+            <Columns>
+                <DxGridCommandColumn Width="160px" />
+                <DxGridDataColumn FieldName="Id" Caption="ID" Width="60px" />
+                <DxGridDataColumn FieldName="CantidadEgreso" Caption="Cantidad egreso" />
+                <DxGridDataColumn FieldName="Fecha" Caption="Fecha del egreso" DisplayFormat="d" />
+                <DxGridDataColumn FieldName="UsuarioNombre" Caption="Usuario" />
+                <DxGridDataColumn FieldName="CategoriaNombre" Caption="Categoria" />
+            </Columns>
+
+            <EditFormTemplate Context="EditFormContext">
+                @{
+                    var egresoDto = (EgresoDto)EditFormContext.EditModel;
+                }
+                <DxFormLayout CssClass="w-100">
+                    <DxFormLayoutItem Caption="Cantidad del egreso:" ColSpanMd="12">
+                        @EditFormContext.GetEditor("CantidadEgreso")
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Fecha del egreso:" ColSpanMd="12">
+                        @EditFormContext.GetEditor("Fecha")
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Usuario:" ColSpanMd="12">
+                        <DxComboBox Data="@usuarios"
+                                    ValueFieldName="Id"
+                                    TextFieldName="Nombre"
+                                    @bind-Value="egresoDto.IdUsuario"
+                                    NullText="Seleccione usuario" />
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Categoria:" ColSpanMd="12">
+                        <DxComboBox Data="@categoriasEgreso"
+                                    ValueFieldName="Id"
+                                    TextFieldName="CategoriaEgreso"
+                                    @bind-Value="egresoDto.IdCategoria"
+                                    NullText="Seleccione categoría" />
+                    </DxFormLayoutItem>
+                </DxFormLayout>
+            </EditFormTemplate>
+        </DxGrid>
+
+        <DxPopup @bind-Visible="showSuccessPopup"
+                 HeaderText="@popupTitle"
+                 ShowCloseButton="true"
+                 CloseOnOutsideClick="true"
+                 Width="420px"
+                 BodyText="@successMessage">
+            <FooterTemplate>
+                <DxButton Text="OK" Click="@OnPopupOk" />
+            </FooterTemplate>
+        </DxPopup>
+    </div>
+}
+else if (isAdmin == 0)
+{
+
+}
+@code {
+    private DxGrid? Grid;
+    private string? successMessage;
+    private Usuario? selectedUsuario;
+
+    // Popup state
+    private bool showSuccessPopup;
+    private string popupTitle = "Información";
+
+    // Source lists
+    private List<Ingreso> ingresosRaw = new();
+    private List<Egreso> egresosRaw = new();
+    private List<Usuario> usuarios = new();
+    private List<catIngreso> categoriasIngreso = new();
+    private List<catEgreso> categoriasEgreso = new();
+
+    int idUsuarioActual;
+    private int isAdmin = 0;
+    private string nombreUsuario = "";
+
+    // DTO list bound to grid
+    IEnumerable<IngresoDto>? DatosIngresos { get; set; }
+    IEnumerable<EgresoDto>? DatosEgresos { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        //Verificar rol del usuario
+        var admin = await ProtectedSessionStore.GetAsync<int>("admin");
+        var nombreUser = await ProtectedSessionStore.GetAsync<string>("nombre");
+        var idUser = await ProtectedSessionStore.GetAsync<int>("userIdStored");
+        idUsuarioActual = idUser.Value;
+        selectedUsuario = await UsuarioRepo.GetByIdAsync(idUsuarioActual);
+        nombreUsuario = nombreUser.Value;
+        if (admin.Value == 1)
+        {
+            isAdmin = 1;
+            StateHasChanged();
+        }
+        else
+        {
+            isAdmin = 2;
+            StateHasChanged();
+            await Task.Delay(2000);
+        }
+        await LoadLookupsAsync();
+        await LoadIngresosAsync();
+        await LoadEgresosAsync();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // //Verificar rol del usuario
+        // var admin = await ProtectedSessionStore.GetAsync<int>("admin");
+        // var nombreUser = await ProtectedSessionStore.GetAsync<string>("nombre");
+        // nombreUsuario = nombreUser.Value;
+        // if (admin.Value == 1)
+        // {
+        //     isAdmin = 1;
+        //     await LoadLookupsAsync();
+        //     await LoadIngresosAsync();
+        //     await LoadEgresosAsync();
+        //     StateHasChanged();
+        // }
+        // else
+        // {
+        //     isAdmin = 2;
+        //     StateHasChanged();
+        //     await Task.Delay(2000);
+        //     Navigation.NavigateTo("/");
+        // }
+    }
+
+    private async Task LoadLookupsAsync()
+    {
+        usuarios = (await UsuarioRepo.GetAllAsync())?.ToList() ?? new();
+        categoriasIngreso = (await CatIngresoRepo.GetAllAsync())?.ToList() ?? new();
+        categoriasEgreso = (await CatEgresoRepo.GetAllAsync())?.ToList() ?? new();
+    }
+
+    private async Task LoadIngresosAsync()
+    {
+        var list = await IngresoRepo.GetAllAsync();
+        ingresosRaw = list?.ToList() ?? new();
+
+        DatosIngresos = ingresosRaw.Select(i =>
+        {
+            var u = selectedUsuario;
+            if (isAdmin == 1)
+            {
+                u = usuarios.FirstOrDefault(x => x.Id == i.IdUsuario);
+            }
+            var c = categoriasIngreso.FirstOrDefault(x => x.Id == i.IdCategoria);
+            return new IngresoDto
+            {
+                Id = i.Id,
+                CantidadIngreso = i.CantidadIngreso,
+                Fecha = i.Fecha,
+                IdUsuario = i.IdUsuario,
+                IdCategoria = i.IdCategoria,
+                UsuarioNombre = u.Nombre,
+                CategoriaNombre = c?.CategoriaIngreso
+            };
+        }).ToList();
+        StateHasChanged();
+    }
+
+    private async Task LoadEgresosAsync()
+    {
+        var list = await EgresoRepo.GetAllAsync();
+        egresosRaw = list?.ToList() ?? new();
+
+        DatosEgresos = egresosRaw.Select(i =>
+        {
+            var u = selectedUsuario;
+            if (isAdmin == 1)
+            {
+                u = usuarios.FirstOrDefault(x => x.Id == i.IdUsuario);
+            }
+            var c = categoriasEgreso.FirstOrDefault(x => x.Id == i.IdCategoria);
+            return new EgresoDto
+            {
+                Id = i.Id,
+                CantidadEgreso = i.CantidadEgreso,
+                Fecha = i.Fecha,
+                IdUsuario = i.IdUsuario,
+                IdCategoria = i.IdCategoria,
+                UsuarioNombre = u?.Nombre,
+                CategoriaNombre = c?.CategoriaEgreso
+            };
+        }).ToList();
+        StateHasChanged();
+    }
+
+    // Grid CRUD handlers
+
+    private void Grid_CustomizeEditModelIngreso(GridCustomizeEditModelEventArgs e)
+    {
+        if (e.IsNew)
+        {
+            e.EditModel = new IngresoDto
+            {
+                Fecha = DateTime.Today
+            };
+        }
+        else
+        {
+            // Convert existing DTO to editable copy
+            var existing = (IngresoDto)e.DataItem!;
+            e.EditModel = new IngresoDto
+            {
+                Id = existing.Id,
+                CantidadIngreso = existing.CantidadIngreso,
+                Fecha = existing.Fecha,
+                IdUsuario = existing.IdUsuario,
+                IdCategoria = existing.IdCategoria,
+                UsuarioNombre = existing.UsuarioNombre,
+                CategoriaNombre = existing.CategoriaNombre
+            };
+        }
+    }
+
+    private void Grid_CustomizeEditModelEgreso(GridCustomizeEditModelEventArgs e)
+    {
+        if (e.IsNew)
+        {
+            e.EditModel = new EgresoDto
+            {
+                Fecha = DateTime.Today
+            };
+        }
+        else
+        {
+            // Convert existing DTO to editable copy
+            var existing = (EgresoDto)e.DataItem!;
+            e.EditModel = new EgresoDto
+            {
+                Id = existing.Id,
+                CantidadEgreso = existing.CantidadEgreso,
+                Fecha = existing.Fecha,
+                IdUsuario = existing.IdUsuario,
+                IdCategoria = existing.IdCategoria,
+                UsuarioNombre = existing.UsuarioNombre,
+                CategoriaNombre = existing.CategoriaNombre
+            };
+        }
+    }
+
+    private void ShowMessage(string message, bool isError = false)
+    {
+        successMessage = message;
+        popupTitle = isError ? "Error" : "Información";
+        showSuccessPopup = true;
+        StateHasChanged();
+    }
+
+    private void OnPopupOk() => showSuccessPopup = false;
+
+    private async Task SaveOrUpdateIngresoAsync(IngresoDto dto)
+    {
+        var ingreso = new Ingreso
+        {
+            Id = dto.Id,
+            CantidadIngreso = dto.CantidadIngreso,
+            Fecha = dto.Fecha,
+            IdUsuario = dto.IdUsuario,
+            IdCategoria = dto.IdCategoria
+        };
+
+        try
+        {
+            if (ingreso.Id == 0)
+            {
+                var newId = await IngresoRepo.CreateAsync(ingreso);
+                await IncreaseSaldoAsync(ingreso.IdUsuario, ingreso.CantidadIngreso);
+            }
+            else
+            {
+                await ModifySaldoAsync(ingreso.IdUsuario, ingreso.CantidadIngreso, ingreso.Id);
+                await IngresoRepo.UpdateAsync(ingreso);
+            }
+            await LoadIngresosAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Error al guardar: {ex.Message}", isError: true);
+        }
+    }
+
+    private async Task SaveOrUpdateEgresoAsync(EgresoDto dto)
+    {
+        var egreso = new Egreso
+        {
+            Id = dto.Id,
+            CantidadEgreso = dto.CantidadEgreso,
+            Fecha = dto.Fecha,
+            IdUsuario = dto.IdUsuario,
+            IdCategoria = dto.IdCategoria
+        };
+
+        try
+        {
+            if (egreso.Id == 0)
+            {
+                var newId = await EgresoRepo.CreateAsync(egreso);
+                await IncreaseSaldoAsync(egreso.IdUsuario, -egreso.CantidadEgreso);
+            }
+            else
+            {
+                await ModifySaldoAsync(egreso.IdUsuario, -egreso.CantidadEgreso, egreso.Id);
+                await EgresoRepo.UpdateAsync(egreso);
+            }
+            await LoadEgresosAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Error al guardar: {ex.Message}", isError: true);
+        }
+    }
+
+    private async Task Grid_EditModelSavingIngreso(GridEditModelSavingEventArgs e)
+    {
+        var dto = (IngresoDto)e.EditModel!;
+        await SaveOrUpdateIngresoAsync(dto);
+    }
+
+    private async Task Grid_EditModelSavingEgreso(GridEditModelSavingEventArgs e)
+    {
+        var dto = (EgresoDto)e.EditModel!;
+        await SaveOrUpdateEgresoAsync(dto);
+    }
+
+    private async Task Grid_DataItemDeletingIngreso(GridDataItemDeletingEventArgs e)
+    {
+        var dto = (IngresoDto)e.DataItem!;
+        try
+        {
+            await ModifySaldoAsync(dto.IdUsuario, 0, dto.Id);
+            await IngresoRepo.DeleteAsync(dto.Id);
+            ShowMessage($"Ingreso con el ID {dto.Id} eliminado.");
+            await LoadIngresosAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Error al eliminar: {ex.Message}", isError: true);
+        }
+    }
+
+    private async Task Grid_DataItemDeletingEgreso(GridDataItemDeletingEventArgs e)
+    {
+        var dto = (EgresoDto)e.DataItem!;
+        try
+        {
+            await ModifySaldoEgresoAsync(dto.IdUsuario, 0, dto.Id);
+            await EgresoRepo.DeleteAsync(dto.Id);
+            ShowMessage($"Egreso con el ID {dto.Id} eliminado.");
+            await LoadEgresosAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowMessage($"Error al eliminar: {ex.Message}", isError: true);
+        }
+    }
+
+    private async Task IncreaseSaldoAsync(int usuarioId, decimal cantidadInrgeso)
+    {
+        decimal? saldo = await UsuarioRepo.GetSaldoAsync(usuarioId);
+        decimal nuevoSaldo = (saldo ?? 0) + cantidadInrgeso;
+        ShowMessage($"El nuevo saldo del usuario es: {nuevoSaldo.ToString("C")}");
+        await UsuarioRepo.SetSaldoAsync(usuarioId, nuevoSaldo);
+    }
+    private async Task ModifySaldoEgresoAsync(int usuarioId, decimal cantidadNueva, int IdEgresoAnterior)
+    {
+        decimal? egresoAModificar = await EgresoRepo.GetCantidadEgresoAsync(IdEgresoAnterior);
+        decimal? saldo = (await UsuarioRepo.GetSaldoAsync(usuarioId));
+        decimal nuevoSaldo = (saldo ?? 0) + (egresoAModificar ?? 0) + cantidadNueva;
+        ShowMessage($"El egreso anterior era de: {(egresoAModificar ?? 0)} y el egreso nuevo es de:{cantidadNueva}\nEl nuevo saldo del usuario es: {nuevoSaldo.ToString("C")}");
+        await UsuarioRepo.SetSaldoAsync(usuarioId, nuevoSaldo);
+    }
+    private async Task ModifySaldoAsync(int usuarioId, decimal cantidadNueva, int IdIngresoAnterior)
+    {
+        decimal? ingresoAModificar = await IngresoRepo.GetCantidadIngresoAsync(IdIngresoAnterior);
+        decimal? saldo = (await UsuarioRepo.GetSaldoAsync(usuarioId));
+        if ((saldo ?? 0) - (ingresoAModificar ?? 0) + cantidadNueva < 0)
+        {
+            ShowMessage("Error, el saldo no puede ser negativo");
+            return;
+        }
+        else
+        {
+            decimal nuevoSaldo = (saldo ?? 0) - (ingresoAModificar ?? 0) + cantidadNueva;
+            ShowMessage($"El ingreso anterior era de: {(ingresoAModificar ?? 0)} y el ingreso nuevo es de:{cantidadNueva}\nEl nuevo saldo del usuario es: {nuevoSaldo.ToString("C")}");
+            await UsuarioRepo.SetSaldoAsync(usuarioId, nuevoSaldo);
+        }
+    }
+}

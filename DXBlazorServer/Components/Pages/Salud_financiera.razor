@@ -1,0 +1,788 @@
+﻿@page "/salud_financiera"
+@using DXBlazorServer.Models
+@using DXBlazorServer.Data
+@using DevExpress.Blazor
+
+@inject IIngresoRepository IngresoRepo
+@inject IEgresoRepository EgresoRepo
+@inject ICatIngresoRepository CatIngresoRepo
+@inject ICatEgresoRepository CatEgresoRepo
+@inject IUsuarioRepository UsuarioRepo
+@inject IPagosRecurrentesRepository PagosRecurrentesRepo
+
+@inject NavigationManager Navigation
+@inject ProtectedSessionStorage ProtectedSessionStore
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+
+@* Page metadata/title *@
+@if (isAdmin == 1)
+{
+<PageTitle>Salud financiera</PageTitle>     
+
+    <DxToastProvider Name="Positioning"
+                     MaxToastCount="3"
+                     DisplayTime="@TimeSpan.FromSeconds(5)"
+                     FreezeOnClick="true"
+                     HorizontalAlignment="HorizontalAlignment"
+                     VerticalAlignment="VerticalAlignment"
+                     Width="@Width"
+                     ShowCloseButton="true" />
+
+<h1>Salud financiera</h1>
+
+<p>Aquí podrás ver un resumen de cada usuario y su salud financiera.</p>
+
+<DxGridLayout CssClass="w-100 ch-480">
+    <Rows>
+        <DxGridLayoutRow Height="100px" />
+        <DxGridLayoutRow />
+        <DxGridLayoutRow Height="auto" />
+    </Rows>
+    <Columns>
+        <DxGridLayoutColumn Width="4fr" />
+        <DxGridLayoutColumn Width="50%" />
+        <DxGridLayoutColumn />
+    </Columns>
+    <Items>
+        @* En el header del GridLayout se muestran dos combobox, uno para seleccionar el usuario y otro para seleccionar el mes *@
+        <DxGridLayoutItem Row="0" Column="0" ColumnSpan="2">
+            <Template>
+                <!-- Header -->
+                <div class="gridlayout-header gridlayout-item cbxMod fade-in">
+                    <label class="form-label-n cbxMod">Seleccionar usuario: </label>
+
+                    @* 
+                      DxComboBox para seleccionar un usuario:
+                      - `Data="@usuarios"`: Enlaza la fuente de la lista @usuarios
+                      - `ValueFieldName="Id"`: regresa el id del usuario seleccionado
+                      - `TextFieldName="Nombre"`: muestra el nombre de cada uno de los usuarios
+                      - `ValueChanged` llama a al controlador asíncontro (OnUsuarioChanged)
+                    *@
+                    <DxComboBox Data="@usuarios"
+                                ValueFieldName="Id"
+                                TextFieldName="Nombre"
+                                ValueChanged="@((int newId) => OnUsuarioChanged(newId))"
+                                NullText="Todos los usuarios (mostrar todo)" />
+
+                    <label class="form-label-n cbxMod">Seleccionar mes: </label>
+
+                    @* Month selector:
+                       - `meses` es una lista de MonthItem integrado por BuildMesesListAsync
+                       - ValueChanged activa OnMesChanged para aplicar el filtro de mes
+                       - el valor se une a través de Value="@selectedMesId" 
+                    *@
+                    <DxComboBox Data="@meses"
+                                ValueFieldName="Id"
+                                TextFieldName="Mes"
+                                ValueChanged="@((int? newId) => OnMesChanged(newId))"
+                                Value="@selectedMesId"
+                                NullText="Todos los meses" />
+                </div>
+            </Template>
+        </DxGridLayoutItem>
+
+        @* Right column: para mover de saldo a ahorros *@
+        <DxGridLayoutItem Row="1" Column="1">
+            <Template>
+                <!-- Right column -->
+                <div class="gridlayout-right-side-bar gridlayout-item fade-in fade-in">
+                    <DxFormLayout CssClass="e-main">
+                        <DxFormLayoutItem ColSpanMd="6">
+                            <div class="e-sub">Transfiere parte del saldo del usuario seleccionado a su ahorro.</div>
+                        </DxFormLayoutItem>
+
+                        <DxFormLayoutItem Caption="Usuario" ColSpanMd="7">
+                            <!-- Muestra el nombre del usuario seleccioando
+                               Nota: Se usa un enlace 'Text' unidireccional con condicinal nulo para
+                               evitar errores de referencia nula  en la primer renderización.
+                               Cuando 'selectedUsuario' es nulo 'OnInitializedAsync' sigue cargando información
+                            -->
+                            <DxTextBox Text="@selectedUsuario?.Nombre"
+                                       ReadOnly="true"
+                                       CssClass="w-100" />
+                        </DxFormLayoutItem>
+
+                        <DxFormLayoutItem Caption="Monto a mover" ColSpanMd="7">
+                            <!-- Editor numérico que asigna valor a transferAmount.
+                                - Min = 0 previene números negativos.
+                                - DisplayFormat = "n2" dos decimales.
+                              -->
+                            <DxSpinEdit @bind-Value="transferAmount"
+                                        Min="0"
+                                        Increment="1m"
+                                        DisplayFormat="n2"
+                                        CssClass="w-100" />
+
+                            @* Muestra los balances. *@
+                            <div class="dx-hint @StatusCssClass">
+                                Saldo disponible: @(selectedUsuario is null ? string.Empty : selectedUsuario.Saldo.ToString("C")) <br>
+                                Saldo en ahorro: @(selectedUsuario is null ? string.Empty : selectedUsuario.SaldoAhorro.ToString("C"))
+                            </div>
+                        </DxFormLayoutItem>
+
+                        <DxFormLayoutItem ColSpanMd="7">
+                            <div class="cbxMod">
+                                @* Botones:
+                                   - Mueve a ahorros y a saldo solo cuando un usuario esta seleccionado.
+                                   - Los controladores de clic se actualizan en memoria y llaman a métodos asíncronos del repositorio.
+                                *@
+                                <DxButton Text="Mover a ahorro"
+                                          Click="HandleTransferToSavings"
+                                          Enabled="@(selectedUsuario is not null)"
+                                          style="margin-right: 10px; margin-bottom: 5px;"
+                                          SizeMode="SizeMode.Medium" />
+                                <DxButton Text="Sacar del ahorro"
+                                          Click="HandleWithdrawFromSavings"
+                                          Enabled="@(selectedUsuario is not null)"
+                                          style="margin-right: 10px; margin-bottom: 5px;"
+                                          SizeMode="SizeMode.Medium" />
+                                <DxButton Text="Agregar pago recurrente"
+                                          Click="@(() => PopupVisible = true)"
+                                          Enabled="@(selectedUsuario is not null)"
+                                          style="margin-right: 10px; margin-bottom: 5px;"
+                                          SizeMode="SizeMode.Medium "/>
+                            </div>
+                            <div class="cbxMod">
+                                <DxButton Text="Limpiar"
+                                          ButtonType="Normal"
+                                          Enabled="@(selectedUsuario is not null)"
+                                          Click="ClearTransferForm" />
+                            </div>
+                        </DxFormLayoutItem>
+
+
+                        <DxFormLayoutItem ColSpanMd="7">
+                            @* Muestra mensajes de lo esta sucediendo en el sistema. *@
+                            @if (!string.IsNullOrEmpty(transferMessage))
+                            {
+                                <div class="dx-message">@transferMessage</div>
+                            }
+                        </DxFormLayoutItem>
+                    </DxFormLayout>
+                </div>
+            </Template>
+        </DxGridLayoutItem>
+
+        @* Left column: muestra la información del usuario. *@
+        <DxGridLayoutItem Row="1" Column="0">
+            <Template>
+                <div class="gridlayout-left-side-bar gridlayout-item fade-in">
+                    @if (selectedUsuario is null)
+                    {
+                        <div class="e-info flex-grow-1 ms-3">
+                            <p class="e-name">Seleccione un usuario para ver detalles individuales.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="e-main d-flex @StatusCssClassNoError">
+                            <!-- Muestra datos del usuario seleccionado -->
+                            <div class="e-name">@($"{selectedUsuario.Nombre}")</div>
+                            <p class="e-name">Edad: @selectedUsuario.Edad</p>
+                            <p class="e-name">Saldo: @selectedUsuario.Saldo.ToString("C")</p>
+                            <p class="e-name">Saldo ahorro: @selectedUsuario.SaldoAhorro.ToString("C")</p>
+                            
+                        @switch (porcentaje)
+                        {
+                            case <= 10:
+                                <p class="e-name">🔴 Malo (Saldo menor al 10% ) el porcentaje de ahorro de @selectedUsuario.Nombre es de @porcentaje %</p>
+                                break;
+                            case < 25:
+                                <p class="e-name">🟠 Regular (Saldo entre 10% y 25% de ingresos) el porcentaje de ahorro de @selectedUsuario.Nombre es de @porcentaje %</p>
+                                break;
+                            case >= 25:
+                                <p class="e-name">🟢 Bueno (Saldo mayor al 25% de ingresos), el porcentaje de ahorro de @selectedUsuario.Nombre es de @porcentaje %</p>
+                                break;
+                        }
+                            <p class="e-name"></p>
+                        </div>
+                    }
+                </div>
+            </Template>
+        </DxGridLayoutItem>
+
+        @* Footer @* EditMode="GridEditMode.PopupEditForm" *@ 
+        <DxGridLayoutItem Row="2" Column="0" ColumnSpan="2">
+            <Template>
+                <!-- Footer -->
+                <div class="gridlayout-footer gridlayout-item @StatusCssClassNoError">
+                    @if (selectedUsuario is null)
+                    {
+                        <div class="e-info flex-grow-1 ms-3">
+                            <p class="e-name">Seleccione un usuario para ver su salud financiera.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        if (numDePagos > 0)
+                        {
+                            <h3 style="margin-right: 10px">Pagos recurrentes de @($"{selectedUsuario.Nombre}")</h3>
+                            <div class="@StatusCssClassNoError">
+                                <DxGrid Data="@pagosRecList"
+                                        ShowFilterRow="true"
+                                        
+                                        EditMode="GridEditMode.EditCell"
+                                        ShowPager="true"
+                                        PageSize="20"
+                                        ColumnResizeMode="GridColumnResizeMode.NextColumn"
+                                        TextWrapEnabled="false"
+                                        CustomizeElement="Grid_CustomizeElement"
+                                        CustomizeEditModel="Grid_CustomizeEditModel"
+                                        EditModelSaving="Grid_EditModelSaving"
+                                        DataItemDeleting="Grid_DataItemDeleting">
+
+                                    <Columns>
+                                        <DxGridCommandColumn NewButtonVisible="false" Width="15%"/>
+                                        <DxGridDataColumn FieldName="Descripcion" Caption="Descripcion" Width="25%" />
+                                        <DxGridDataColumn FieldName="CantidadAPagar" Caption="Cantidad a pagar" DisplayFormat="C" Width="15%" />
+                                        <DxGridDataColumn FieldName="Fecha" Caption="Fecha de registro" DisplayFormat="d" Width="15%" />
+                                        <DxGridDataColumn FieldName="SiguientePago" Caption="Siguiente pago" DisplayFormat="d" Width="15%" />
+                                        <DxGridDataColumn FieldName="MesPagado" Caption="Mes pagado (?)" Width="15%" />
+                                    </Columns>
+
+                                    <EditFormTemplate Context="EditFormContext">
+                                        @{
+                                            var pagoRec = (PagoRecurrente)EditFormContext.EditModel;
+                                        }
+                                        <DxFormLayout CssClass="w-100">
+                                            <DxFormLayoutItem Caption="Descripcion:" ColSpanMd="12">
+                                                @EditFormContext.GetEditor("Descripcion")
+                                            </DxFormLayoutItem>
+                                            <DxFormLayoutItem Caption="Cantidad a pagar:" ColSpanMd="12">
+                                                @EditFormContext.GetEditor("CantidadAPagar")
+                                            </DxFormLayoutItem>
+                                            <DxFormLayoutItem Caption="Fecha de registro:" ColSpanMd="12">
+                                                @EditFormContext.GetEditor("Fecha")
+                                            </DxFormLayoutItem>
+                                            <DxFormLayoutItem Caption="Fecha próximo pago:" ColSpanMd="12">
+                                                @EditFormContext.GetEditor("SiguientePago")
+                                            </DxFormLayoutItem>
+                                            <DxFormLayoutItem Caption="Mes pagado (?):" ColSpanMd="12">
+                                                @EditFormContext.GetEditor("MesPagado")
+                                            </DxFormLayoutItem>
+                                        </DxFormLayout>
+                                    </EditFormTemplate>
+                                </DxGrid>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="e-main d-flex">
+                                <p class="e-name">No hay pagos recurrentes</p>
+                            </div>
+                        }
+                    }
+                </div>
+
+                <DxPopup @bind-Visible="@PopupVisible"
+                         ShowFooter="true"
+                         HeaderText="Agregar pago recurrente">
+                    <BodyContentTemplate>
+                        <PopUpPagosRec UsuarioId="@selectedUsuario?.Id" OnSaved="HandlePagoRecurrenteSaved" />
+                    </BodyContentTemplate>
+                </DxPopup>
+
+            </Template>
+        </DxGridLayoutItem>
+    </Items>
+</DxGridLayout>
+
+<!-- Movimientos grid: muestra los movimientos de los usuarios, cuando se selecciona uno en específico muetra solo los de ese usuario. -->
+<h3>Movimientos</h3>
+<div class="@StatusCssClassNoError">
+    <DxGrid Data="@Transactions"
+            ShowFilterRow="true"
+            ShowPager="true"
+            PageSize="20"
+            ColumnResizeMode="GridColumnResizeMode.NextColumn"
+            TextWrapEnabled="false">
+        <Columns>
+            <DxGridDataColumn FieldName="Fecha" Caption="Fecha" DisplayFormat="g" SortOrder="GridColumnSortOrder.Descending" />
+            <DxGridDataColumn FieldName="Tipo" Caption="Tipo" Width="110px" />
+            <DxGridDataColumn FieldName="Importe" Caption="Importe" DisplayFormat="c" Width="140px" />
+            <DxGridDataColumn FieldName="Categoria" Caption="Categoría" />
+            <DxGridDataColumn FieldName="UsuarioNombre" Caption="Usuario" />
+        </Columns>
+    </DxGrid>
+</div>
+}
+else
+{
+    <h1>No tienes permiso para ver esta página</h1>
+
+    <p>Redireccionando</p>
+}
+
+@code {
+    // Toast stuff
+    [Inject] IToastNotificationService ToastService { get; set; }
+    static HorizontalAlignment[] HorizontalAlignmentSource { get; set; } = Enum.GetValues<HorizontalAlignment>();
+    static VerticalEdge[] VerticalAlignmentSource { get; set; } = Enum.GetValues<VerticalEdge>();
+    static string[] WidthSource { get; set; } = { "50%", "auto" };
+    HorizontalAlignment HorizontalAlignment { get; set; } = HorizontalAlignment.Right;
+    VerticalEdge VerticalAlignment { get; set; } = VerticalEdge.Top;
+    string Width { get; set; } = WidthSource.First();
+    ToastAnimationType Animation { get; set; } = ToastAnimationType.SlideAndFade;
+
+    // =========== Fields and in-memory state ===========
+    private List<Usuario> usuarios = new();
+    private Usuario? selectedUsuario;
+    private int? selectedUsuarioId;
+    private List<MonthItem> meses = new();
+    private int? selectedMesId;
+    private List<catIngreso> categoriasIngreso = new();
+    private List<catEgreso> categoriasEgreso = new();
+    private List<PagoRecurrente> pagosRecList { get; set; } = new();
+
+    // Lista combinada que se usa en el grid con: ingresos, egresos y movimientos a ahorros
+    private List<TransactionDto> Transactions { get; set; } = new();
+    private decimal porcentaje;
+    private string StatusCssClass = "fade-in";
+    private string StatusCssClassNoError = "fade-in";
+    bool PopupVisible { get; set; }
+    int numDePagos;
+    int isAdmin;
+
+    // Campos para guardar las transferencias
+    private decimal transferAmount;
+    private DateTime transferDate = DateTime.Today;
+    private string transferMessage = string.Empty;
+
+    // Pagos recurrentes capturados
+    private List<PagoRecurrente> pagosRecurrentes = new();
+
+    /*
+    SelectedUsuarioId property:
+       - El metodo setter debe ser síncrono, no se deben llamar métodos asíncronos desde el método setter de una propiedad.
+       - Cuando cambia, el setter encuentra el Usuario correspondiente en la instancia
+         y lo guarda en 'selectedUsuario'.
+    */
+    private int? SelectedUsuarioId
+    {
+        get => selectedUsuarioId;
+        set
+        {
+            if (selectedUsuarioId == value) return;
+            selectedUsuarioId = value;
+            // Encuentra el usuario y lo guarda en selectedUsuario
+            selectedUsuario = usuarios.FirstOrDefault(u => u.Id == selectedUsuarioId);
+            // No llamadas asíncronas para evitar problemas 'fire-and-forget'.
+        }
+    }
+
+    // ========= Controladores de eventos para selectores ==========
+    // Se llama cuando el combobox de user cambia.
+    private async Task OnUsuarioChanged(int newId)
+    {
+        StatusCssClass = "hidde";
+        StatusCssClassNoError = "hidde";
+        // Actualiza el usuario seleccionado sincrónicamente para actualizar la UI instantáneamente.
+        SelectedUsuarioId = newId;
+
+        porcentaje = Math.Round(((selectedUsuario.SaldoAhorro / selectedUsuario.Saldo) * 100), 2);
+
+        await getPagosRecurrentesByUserId(newId);
+
+        // Reinicia el formulario de transferencia a saldo o a ahorro.
+        ClearTransferForm();
+        selectedMesId = null;
+
+        // Carga los nuevos movimientos
+        await LoadTransactionsAsync(SelectedUsuarioId, selectedMesId);
+
+        // Reinicia la interfaz de usuario.
+        StateHasChanged();
+        StatusCssClass = "fade-in2";
+        StatusCssClassNoError = "fade-in2";
+
+        numDePagos = await PagosRecurrentesRepo.ContarPagosRecurrentesAsync(newId);
+
+    }
+    // ============================
+    // ==== Grid CRUD handlers ====
+    // ============================
+
+    private void Grid_CustomizeEditModel(GridCustomizeEditModelEventArgs e)
+    {
+        if (e.IsNew)
+            e.EditModel = new PagoRecurrente();
+    }
+    private async Task Grid_EditModelSaving(GridEditModelSavingEventArgs e)
+    {
+        var pagoRec = (PagoRecurrente)e.EditModel!;
+        await SaveOrUpdatePagoRecAsync(pagoRec);
+    }
+    private async Task SaveOrUpdatePagoRecAsync(PagoRecurrente pagoRec)
+    {
+        try
+        {
+            await PagosRecurrentesRepo.UpdateAsync(pagoRec);
+            await getPagosRecurrentesByUserId(selectedUsuario.Id);
+        }
+        catch (Exception ex)
+        {
+            await launchToast($"Error al guardar: {ex.Message}");
+        }
+    }
+    private async Task Grid_DataItemDeleting(GridDataItemDeletingEventArgs e)
+    {
+        var pagoRec = (PagoRecurrente)e.DataItem!;
+        try
+        {
+            await PagosRecurrentesRepo.DeleteAsync(pagoRec.Id);
+            await launchToast($"Pago recurrente con ID {pagoRec.Id} eliminado.");
+            await getPagosRecurrentesByUserId(selectedUsuario.Id);
+        }
+        catch (Exception ex)
+        {
+            await launchToast($"Error al eliminar: {ex.Message}");
+        }
+    }
+
+    void Grid_CustomizeElement(GridCustomizeElementEventArgs e)
+    {
+        if (e.ElementType == GridElementType.DataCell && e.Column is IGridDataColumn dataColumn && dataColumn.FieldName == "MesPagado")
+        {
+            var isPaymentDone = Convert.ToBoolean(e.Grid.GetRowValue(e.VisibleIndex, "MesPagado"));
+            if (isPaymentDone)
+            {
+                e.Style = "color: #207A33; font-weight: 700; background-color: rgba(40, 167, 69, 0.20)";
+            } else
+            {
+                e.Style = "color: #7A2020; font-weight: 700; background-color: rgba(166, 40, 40, 0.20)";
+            }
+
+        }
+    }
+
+    // ================================
+    // ==== End Grid CRUD handlers ====
+    // ================================
+
+    // ============ Traer los pagos por usuarios ============
+    private async Task getPagosRecurrentesByUserId(int userId)
+    {
+        StatusCssClassNoError = "hidde";
+        IEnumerable<PagoRecurrente> pagosRec;
+        var list = await PagosRecurrentesRepo.GetPagosByUserIdAsync(userId);
+        pagosRecList = list is not null ? new List<PagoRecurrente>(list) : new List<PagoRecurrente>();
+        pagosRec = pagosRecList;
+        StateHasChanged();
+        // IEnumerable<PagoRecurrente> pagosRec;
+        // var = list
+        // pagosRec = await PagosRecurrentesRepo.GetPagosByUserIdAsync(userId);
+        // pagosRecList = pagosRec.ToList();
+
+        StatusCssClassNoError = "fade-in2";
+    }
+
+    // ============ Acción al presionar el boton "Ok" del popup ============
+    private async Task launchToast(string mensaje)
+    {
+        ToastService.ShowToast(new ToastOptions
+        {
+            ProviderName = "Positioning",
+            Title = "Mensaje:",
+            Text = mensaje
+        });
+        PopupVisible = false;
+    }
+
+
+    // ============ Es llamado cuando el combobox de selección de mes cambia. ============
+    private async Task OnMesChanged(int? newMesId)
+    {
+        selectedMesId = newMesId;
+
+        // Recarga las transacciones del usuario aplicando el filtro del mes seleccionados, el mes puede ser nulo.
+        await LoadTransactionsAsync(SelectedUsuarioId, selectedMesId);
+        StatusCssClass = "fade-in2";
+        StatusCssClassNoError = "fade-in2";
+
+        StateHasChanged();
+    }
+
+    // ========= Inicializacion ==========
+    protected override async Task OnInitializedAsync()
+    {
+        // //Verificar rol del usuario
+        // var admin = await ProtectedSessionStore.GetAsync<int>("admin");
+        // var nombreUser = await ProtectedSessionStore.GetAsync<string>("nombre");
+        // if (admin.Value != 1)
+        // {
+        //     isAdmin = 0;
+        //     await Task.Delay(2000);
+        //     Navigation.NavigateTo("/");
+        // } else if (admin.Value == 1)
+        // {
+        //     isAdmin = 1;
+        //     StateHasChanged();
+        // }
+        // usuarios = (await UsuarioRepo.GetAllAsync())?.ToList() ?? new List<Usuario>();
+        // categoriasIngreso = (await CatIngresoRepo.GetAllAsync())?.ToList() ?? new List<catIngreso>();
+        // categoriasEgreso = (await CatEgresoRepo.GetAllAsync())?.ToList() ?? new List<catEgreso>();
+
+        // // Crea una lista     de meses para todos los ausrios cuando se usa 'BuildMesesListAsync' se llama el filtro para ese usuario. ------------------
+        // await BuildMesesListAsync(null);
+
+        // // Carga los movimientos de usuarios sin filtros
+        // await LoadTransactionsAsync(null, null);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firtsRender)
+    {
+        //Verificar rol del usuario
+        var admin = await ProtectedSessionStore.GetAsync<int>("admin");
+        var nombreUser = await ProtectedSessionStore.GetAsync<string>("nombre");
+        if (admin.Value != 1)
+        {
+            isAdmin = 0;
+            await Task.Delay(2000);
+            Navigation.NavigateTo("/");
+        }
+        else if (admin.Value == 1)
+        {
+            isAdmin = 1;
+            StateHasChanged();
+        }
+        usuarios = (await UsuarioRepo.GetAllAsync())?.ToList() ?? new List<Usuario>();
+        categoriasIngreso = (await CatIngresoRepo.GetAllAsync())?.ToList() ?? new List<catIngreso>();
+        categoriasEgreso = (await CatEgresoRepo.GetAllAsync())?.ToList() ?? new List<catEgreso>();
+
+        // Crea una lista de meses para todos los ausrios cuando se usa 'BuildMesesListAsync' se llama el filtro para ese usuario. ------------------
+        await BuildMesesListAsync(null);
+
+        // Carga los movimientos de usuarios sin filtros
+        await LoadTransactionsAsync(null, null);
+    }
+
+
+    private async Task BuildMesesListAsync(int? usuarioId)
+    {
+        IEnumerable<Ingreso> ingresos;
+        IEnumerable<Egreso> egresos;
+
+        if (usuarioId == null)
+        {
+            ingresos = await IngresoRepo.GetAllAsync();
+            egresos = await EgresoRepo.GetAllAsync();
+        }
+        else
+        {
+            ingresos = await IngresoRepo.FindByUserIdAsync(usuarioId.Value);
+            egresos = await EgresoRepo.FindByUserIdAsync(usuarioId.Value);
+        }
+
+        // Combina las fechas de los ingresos y gastos, usa distinct para omitir registros igualesdescending (recent first).
+        var months = ingresos.Select(i => new { i.Fecha.Year, i.Fecha.Month })
+                             .Concat(egresos.Select(e => new { e.Fecha.Year, e.Fecha.Month }))
+                             .Distinct() //elimina duplicados de pares Year/Month creados por los Select antes de ordenar
+                             .OrderByDescending(x => new DateTime(x.Year, x.Month, 1))
+                             .ToList();
+
+        // guarda los datos de fechas en MonthItem
+        meses = months.Select(m => new MonthItem
+        {
+            Year = m.Year,
+            Month = m.Month,
+            Id = m.Year * 100 + m.Month, // Multiplica para obtener un id facil de ordenar 2025 * 100 + 11(mes) = 202511
+            Mes = new DateTime(m.Year, m.Month, 1).ToString("yyyy MMMM")
+        }).ToList();
+    }
+
+    private async Task LoadTransactionsAsync(int? usuarioId, int? monthId = null)
+    {
+        IEnumerable<Ingreso> ingresos;
+        IEnumerable<Egreso> egresos;
+
+        if (usuarioId == null)
+        {
+            ingresos = await IngresoRepo.GetAllAsync();
+            egresos = await EgresoRepo.GetAllAsync();
+        }
+        else
+        {
+            ingresos = await IngresoRepo.FindByUserIdAsync(usuarioId.Value);
+            egresos = await EgresoRepo.FindByUserIdAsync(usuarioId.Value);
+        }
+
+        // Aplica el filtro de mes cuando el monthId existe (decodificando el id)
+        if (monthId != null)
+        {
+            int year = monthId.Value / 100;
+            int month = monthId.Value % 100;
+            ingresos = (ingresos ?? Enumerable.Empty<Ingreso>()).Where(i => i.Fecha.Year == year && i.Fecha.Month == month);
+            egresos = (egresos ?? Enumerable.Empty<Egreso>()).Where(e => e.Fecha.Year == year && e.Fecha.Month == month);
+        }
+
+        // Usa TransactionDto para guardar la información de los ingresos
+        var ingresosDtos = (ingresos ?? Enumerable.Empty<Ingreso>()).Select(i => new TransactionDto
+        {
+            Id = i.Id,
+            Fecha = i.Fecha,
+            Importe = i.CantidadIngreso,
+            Tipo = "Ingreso",
+            // Resolve category name using cached category lists; fallback to numeric id if not found
+            Categoria = categoriasIngreso.FirstOrDefault(c => c.Id == i.IdCategoria)?.CategoriaIngreso ?? i.IdCategoria.ToString(),
+            UsuarioNombre = usuarios.FirstOrDefault(u => u.Id == i.IdUsuario)?.Nombre ?? i.IdUsuario.ToString()
+        });
+
+        // Usa TransactionDto para guardar la información de los egresos
+        var egresosDtos = (egresos ?? Enumerable.Empty<Egreso>()).Select(e => new TransactionDto
+        {
+            Id = e.Id,
+            Fecha = e.Fecha,
+            Importe = -e.CantidadEgreso, // importe se guarda como negativo para representar el egreso
+            Tipo = "Egreso",
+            Categoria = categoriasEgreso.FirstOrDefault(c => c.Id == e.IdCategoria)?.CategoriaEgreso ?? e.IdCategoria.ToString(),
+            UsuarioNombre = usuarios.FirstOrDefault(u => u.Id == e.IdUsuario)?.Nombre ?? e.IdUsuario.ToString()
+        });
+
+        // Combina los egresos e ingresos y los ordena por fecha
+        Transactions = ingresosDtos
+            .Concat(egresosDtos)
+            .OrderByDescending(t => t.Fecha)
+            .ToList();
+
+        StateHasChanged();
+    }
+
+    // ========= Sacar de ahorros ==========
+    private void HandleWithdrawFromSavings()
+    {
+        StatusCssClass = "hidde";
+        // Limpiar el mensaje anterior
+        transferMessage = string.Empty;
+
+        // Valida los datos ingresados
+        if (selectedUsuario is null)
+        {
+            launchToast("No hay usuario seleccionado.");
+            StatusCssClass = "vibrar-rojo";
+            return;
+        }
+        if (transferAmount <= 0)
+        {
+            launchToast("El monto debe ser mayor que cero.");
+            StatusCssClass = "vibrar-rojo";
+            return;
+        }
+        if (transferAmount > selectedUsuario.SaldoAhorro)
+        {
+            launchToast("El monto supera el saldo del ahorro disponible del usuario.");
+            StatusCssClass = "vibrar-rojo";
+            return;
+        }
+
+        StatusCssClassNoError = "fade-in2";
+        // Actualiza los datos solo en memoria (en selectedUsuario)
+        selectedUsuario.Saldo += transferAmount;
+        selectedUsuario.SaldoAhorro -= transferAmount;
+
+        // Envía el saldo retirado como negativo para que se reste del ahorro y se sume en el saldo normal
+        UsuarioRepo.TransaccionEnAhorroAsync(selectedUsuario.Id, -transferAmount);
+
+        transferMessage = $"Se movieron {transferAmount:C} del ahorro de {selectedUsuario.Nombre} al saldo normal.";
+
+        transferAmount = 0;
+        StateHasChanged();
+        StatusCssClass = "fade-in2";
+    }
+
+    // ========= Mover a ahorros ==========
+    private void HandleTransferToSavings()
+    {
+        StatusCssClass = "hidde";
+        transferMessage = string.Empty;
+
+        if (selectedUsuario is null)
+        {
+            launchToast("No hay usuario seleccionado.");
+            StatusCssClass = "vibrar-rojo";
+            StateHasChanged();
+            return;
+        }
+        if (transferAmount <= 0)
+        {
+            launchToast("El monto debe ser mayor que cero.");
+            StatusCssClass = "vibrar-rojo";
+            StateHasChanged();
+            return;
+        }
+        if (transferAmount > selectedUsuario.Saldo)
+        {
+            launchToast("El monto supera el saldo disponible del usuario.");
+            StatusCssClass = "vibrar-rojo";
+            StateHasChanged();
+            return;
+        }
+
+        StatusCssClassNoError = "fade-in2";
+        selectedUsuario.Saldo -= transferAmount;
+        selectedUsuario.SaldoAhorro += transferAmount;
+
+        UsuarioRepo.TransaccionEnAhorroAsync(selectedUsuario.Id, transferAmount);
+
+        transferMessage = $"Se movieron {transferAmount:C} a ahorro para {selectedUsuario.Nombre}.";
+
+        transferAmount = 0;
+
+        StateHasChanged();
+        //ToastRenderStyle.Danger("Error");
+        //ShouldRender();
+        StatusCssClass = "fade-in2";
+    }
+
+    // Se llama desde el popup cuando se guarda PagoRecurrente
+    private async Task HandlePagoRecurrenteSaved(PagoRecurrente pago)
+    {
+
+        try
+        {
+            if (pago is null) return;
+
+            await PagosRecurrentesRepo.CreateAsync(pago);
+
+            PopupVisible = false;
+            await launchToast("Guardando pago recurrente: \"" + pago.Descripcion + "\" ");
+
+            await getPagosRecurrentesByUserId(selectedUsuario.Id);
+            await InvokeAsync(StateHasChanged);
+        } catch (Exception e)
+        {
+            await launchToast("Error: " + e);
+        }
+
+    }
+
+    // ========= Limpiar el formulario ==========
+    private void ClearTransferForm()
+    {
+        transferAmount = 0;
+        transferDate = DateTime.Today;
+        transferMessage = string.Empty;
+        StatusCssClass = "fade-in2";
+        StatusCssClassNoError = "fade-in2";
+
+    }
+
+    // ========== DTO usado en el grid ==========
+    private class TransactionDto
+    {
+        public int Id { get; set; }
+        public DateTime Fecha { get; set; }
+        public decimal Importe { get; set; }            // positivo = ingreso, negativo = gasto
+        public string Tipo { get; set; } = string.Empty; // "Ingreso" o "Egreso"
+        public string Categoria { get; set; } = string.Empty; // nombre de categoria (no id)
+        public string UsuarioNombre { get; set; } = string.Empty; // nombre de usuario (no id)
+    }
+
+    // ========== Informacion del mes para el selector ==========
+    private class MonthItem
+    {
+        public int Id { get; set; }
+        public int Year { get; set; }
+        public int Month { get; set; }
+        public string Mes { get; set; } = string.Empty;
+    }
+}

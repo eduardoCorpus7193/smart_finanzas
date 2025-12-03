@@ -1,0 +1,62 @@
+﻿.counter-block {
+    display: flex;
+    padding: 2.5rem 1.5rem 1.5rem 1.5rem;
+    flex-direction: column;
+    border-radius: 1rem;
+    gap: 1.5rem;
+    justify-content: center;
+    align-items: center;
+    width: 16.875rem;
+    height: 17rem;
+    position: relative;
+}
+
+.counter-block .counter-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.counter-block .counter-count {
+    font-size: 7.5rem;
+    font-weight: 400;
+    line-height: 7.75rem;
+}
+
+.counter-block .counter-block-back {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--bs-body-color, var(--DS-color-content-neutral-default-rest));
+    opacity: 0.05;
+    border-radius: 1rem;
+    z-index: -2;
+}
+
+.cw-320 {
+    width: 20rem;
+    margin-top: 25px;
+}
+
+.save {
+    margin-top: 20px;
+}
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+.fade-in {
+    animation-name: fade-in;
+    animation-duration: 1s; /* Ajusta la duración */
+    animation-fill-mode: forwards; /* Mantiene el estado final de la animación */
+}

@@ -1,0 +1,119 @@
+﻿@using System
+@using System.ComponentModel.DataAnnotations
+@using DXBlazorServer.Models
+@using DevExpress.Blazor
+@using DXBlazorServer.Data
+@using System.Threading.Tasks
+
+@inject IUsuarioRepository UsuarioRepo
+@inject IServiceProvider Services
+
+<div class="d-flex flex-fill pt-1 pb-2 w-100">
+    <EditForm EditContext="@editContext" OnValidSubmit="HandleValidSubmit">
+        <DataAnnotationsValidator /> 
+        <DxFormLayout Data="@model" CssClass="w-100">
+            <DxFormLayoutItem Field="@nameof(PagoRecurrente.Descripcion)" Caption="Descripcion:" CaptionPosition="CaptionPosition.Vertical" CaptionCssClass="popup-demo-caption" ColSpanMd="12">
+                <ChildContent Context="itemCtx">
+                    <DxTextBox @bind-Text="model.Descripcion" Min="0" Increment="1m" DisplayFormat="" CssClass="w-100"  />
+                    <ValidationMessage For="@(() => model.Descripcion)" /> 
+                </ChildContent>
+            </DxFormLayoutItem>
+
+            <DxFormLayoutItem Field="@nameof(PagoRecurrente.CantidadAPagar)" Caption="Cantidad a pagar:" CaptionPosition="CaptionPosition.Vertical" CaptionCssClass="popup-demo-caption" ColSpanMd="12" >
+                <ChildContent Context="itemCtx">
+                    <DxSpinEdit @bind-Value="model.CantidadAPagar" Min="0" Increment="1m" DisplayFormat="" CssClass="w-100" TextExpression="@(() => model.CantidadAPagar)" />
+                    <ValidationMessage For="@(() => model.CantidadAPagar)" /> 
+                </ChildContent>
+            </DxFormLayoutItem>
+
+            <DxFormLayoutItem Field="@nameof(PagoRecurrente.Fecha)" Caption="Fecha:" CaptionPosition="CaptionPosition.Vertical" CaptionCssClass="popup-demo-caption" ColSpanMd="6">
+                <ChildContent Context="itemCtx2">
+                    <DxDateEdit @bind-Date="model.Fecha" CssClass="w-100" TextExpression="@(() => model.Fecha)" />
+                     <ValidationMessage For="@(() => model.Fecha)" /> 
+                </ChildContent>
+            </DxFormLayoutItem>
+
+            <DxFormLayoutItem Field="@nameof(PagoRecurrente.SiguientePago)" Caption="Siguiente pago:" CaptionPosition="CaptionPosition.Vertical" CaptionCssClass="popup-demo-caption" ColSpanMd="6">
+                <ChildContent Context="itemCtx3">
+                    <DxDateEdit @bind-Date="model.SiguientePago" CssClass="w-100" TextExpression="@(() => model.SiguientePago)" />
+                    <ValidationMessage For="@(() => model.SiguientePago)" /> 
+                </ChildContent>
+            </DxFormLayoutItem>
+
+            <DxFormLayoutItem Caption="Usuario" ColSpanMd="12">
+                <ChildContent Context="itemCtx4">
+                    <DxTextBox @bind-Value="model.IdUsuario" Text=@nombreusuario TextExpression="@(() => idUsuarioString)" ReadOnly="true" CssClass="w-100" />
+                </ChildContent>
+            </DxFormLayoutItem>
+
+            <DxFormLayoutItem ColSpanMd="12" CssClass="text-end">
+                <ChildContent Context="itemCtx5">
+                    <DxButton RenderStyle="ButtonRenderStyle.Primary" Text="Guardar" SubmitFormOnClick CssClass="me-2" />
+                </ChildContent>
+            </DxFormLayoutItem>
+        </DxFormLayout>
+    </EditForm>
+</div>
+
+@code {
+    [Parameter]
+    public int? UsuarioId { get; set; }
+
+    [Parameter]
+    public EventCallback<PagoRecurrente> OnSaved { get; set; }
+
+    // remove illegal initializer that referenced injected service
+    private string? nombreusuario;
+
+        private PagoRecurrente model = new()
+        {
+            Descripcion = "",
+            Fecha = DateTime.Today,
+            SiguientePago = DateTime.Today.AddMonths(1),
+            CantidadAPagar = 0m
+        };
+
+    private string idUsuarioString => UsuarioId?.ToString() ?? "No asignado";
+
+    private EditContext? editContext;
+
+    protected override void OnInitialized()
+    {
+        editContext = new EditContext(model);
+    }
+
+    // load the user's name in a lifecycle method (async) — injected UsuarioRepo is available here
+    protected override async Task OnParametersSetAsync()
+    {
+        if (UsuarioId.HasValue)
+        {
+            var user = await UsuarioRepo.GetByIdAsync(UsuarioId.Value);
+            nombreusuario = user?.Nombre ?? "No asignado";
+        }
+        else
+        {
+            nombreusuario = "No asignado";
+        }
+
+        await base.OnParametersSetAsync();
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        // Ensure IdUsuario is set from parent
+        model.IdUsuario = UsuarioId ?? 0;
+
+        // Invoke parent handler
+        await OnSaved.InvokeAsync(model);
+
+        // Reset model for next use
+        model = new PagoRecurrente
+        {
+            Descripcion = "",
+            Fecha = DateTime.Today,
+            SiguientePago = DateTime.Today.AddMonths(1),
+            CantidadAPagar = 0m
+        };
+        editContext = new EditContext(model);
+    }
+}

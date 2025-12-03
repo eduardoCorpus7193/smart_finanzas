@@ -1,0 +1,313 @@
+﻿@page "/usuarios"
+@using DXBlazorServer.Models
+@using DXBlazorServer.Data
+@using DevExpress.Blazor
+@using Microsoft.AspNetCore.Components.Forms
+
+@inject IUsuarioRepository UsuarioRepo
+@inject IJSRuntime JS
+
+@inject NavigationManager Navigation
+@inject ProtectedSessionStorage ProtectedSessionStore
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+
+<PageTitle>Usuarios</PageTitle>
+
+@if (isAdmin == 1)
+{
+    <h1>Bienvenido @nombreUsuario</h1>
+
+    <p>Crear, ver, editar o eliminar usuarios.</p>
+
+    <div class="grid-container mt-4 fade-in" style="margin: 30px; margin: 30px">
+        <DxGrid @ref="Grid"
+                Data="@Datos"
+                PageSize="15"
+                EditMode="GridEditMode.PopupEditForm"
+                ShowFilterRow="true"
+                ColumnResizeMode="GridColumnResizeMode.NextColumn"
+                TextWrapEnabled="false"
+                ShowPager="true"
+                CustomizeEditModel="Grid_CustomizeEditModel"
+                EditModelSaving="Grid_EditModelSaving"
+                DataItemDeleting="Grid_DataItemDeleting">
+            <Columns>
+                <DxGridCommandColumn Width="10%" />
+                <DxGridDataColumn FieldName="Id" Caption="ID" Width="5%" />
+                <DxGridDataColumn FieldName="Nombre" Caption="Nombre" Width="10%" />
+                <DxGridDataColumn FieldName="Edad" Caption="Edad" Width="10%" />
+                <DxGridDataColumn FieldName="Correo" Caption="Correo" Width="15%" />
+                <DxGridDataColumn FieldName="Saldo" Caption="Saldo" DisplayFormat="c" Width="15%" />
+                <DxGridDataColumn FieldName="SaldoAhorro" Caption="Saldo Ahorro" DisplayFormat="c" Width="15%" />
+                <DxGridDataColumn FieldName="Contrasena" Caption="Contraseña" Width="15%" />
+                <DxGridDataColumn FieldName="Administrador" Caption="Administrador" Width="5%" />
+            </Columns>
+
+            <EditFormTemplate Context="EditFormContext">
+                @{
+                    var usuario = (Usuario)EditFormContext.EditModel;
+                }
+                <DxFormLayout CssClass="w-100">
+                    <DxFormLayoutItem Caption="Nombre:" ColSpanMd="6">
+                        @EditFormContext.GetEditor("Nombre")
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Edad:" ColSpanMd="6">
+                        @EditFormContext.GetEditor("Edad")
+                    </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Correo:" ColSpanMd="12">
+                        @EditFormContext.GetEditor("Correo")
+                    </DxFormLayoutItem>
+
+                    @* Solo se muestra cuando es un nuevo usuario, si el id = 0 *@
+                    @if (usuario is null || usuario.Id == 0)
+                    {
+                        <DxFormLayoutItem Caption="Contraseña:" ColSpanMd="12">
+                            @EditFormContext.GetEditor("Contrasena")
+                        </DxFormLayoutItem>
+                        <DxFormLayoutItem Caption="Saldo inicial:" ColSpanMd="6">
+                            @EditFormContext.GetEditor("Saldo")
+                        </DxFormLayoutItem>
+                        <DxFormLayoutItem Caption="Saldo ahorro:" ColSpanMd="6">
+                            @EditFormContext.GetEditor("SaldoAhorro")
+                        </DxFormLayoutItem>
+                    }
+            </DxFormLayout>
+        </EditFormTemplate>
+    </DxGrid>
+
+    </div>
+} else if (isAdmin == 2) 
+{
+    <h1>No tienes permiso para ver esta página</h1>
+
+        <p>Redireccionando</p>
+} else if (isAdmin == 0)
+{
+    
+}
+
+<style>
+    @@media (min-width: 899.98px) {
+        .pw-800 {
+            max-width: 800px !important;
+            width: 800px !important;
+        }
+    }
+</style>
+
+@code {
+    private DxGrid? Grid;
+    private Usuario model = new Usuario();
+    private EditContext? editContext;
+    private string? successMessage;
+    private List<Usuario> usuarios = new List<Usuario>();
+    private bool isEditing = false;
+    private int isAdmin = 0;
+    private string nombreUsuario = "";
+
+    protected override void OnInitialized()
+    {
+        editContext = new EditContext(model);
+    }
+
+    // Removed ProtectedSessionStore calls from OnInitializedAsync to avoid JS interop during prerender.
+    protected override Task OnInitializedAsync()
+    {
+        // Keep initialization synchronous or light here.
+        return Task.CompletedTask;
+    }
+
+    // Use OnAfterRenderAsync(firstRender) to call ProtectedSessionStorage (JS interop safe).
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            var adminResult = await ProtectedSessionStore.GetAsync<int>("admin");
+            var nombreResult = await ProtectedSessionStore.GetAsync<string>("nombre");
+
+            isAdmin = adminResult.Success ? adminResult.Value : 0;
+            nombreUsuario = nombreResult.Success ? (nombreResult.Value ?? string.Empty) : string.Empty;
+
+            if (isAdmin == 1)
+            {
+                await LoadUsuariosAsync();
+            }
+            else
+            {
+                isAdmin = 2;
+                StateHasChanged();
+                await Task.Delay(1500);
+                Navigation.NavigateTo("/");
+            }
+        }
+        catch
+        {
+            // If JS interop still not available or other error occurs, fallback to deny access.
+            isAdmin = 2;
+            StateHasChanged();
+            await Task.Delay(1500);
+            Navigation.NavigateTo("/");
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    IEnumerable<Usuario>? Datos { get; set; }
+
+    private async Task LoadUsuariosAsync()
+    {
+        var list = await UsuarioRepo.GetAllAsync();
+        usuarios = list is not null ? new List<Usuario>(list) : new List<Usuario>();
+        Datos = usuarios;
+        StateHasChanged();
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        if (isEditing)
+        {
+            try
+            {
+                await UsuarioRepo.UpdateAsync(model);
+                successMessage = $"Usuario \"{model.Nombre}\" modificado correctamente. ID: {model.Id}";
+
+                model = new Usuario();
+                await LoadUsuariosAsync();
+                isEditing = false;
+            }
+            catch (Exception ex)
+            {
+                successMessage = $"Error al actualizar el usuario: {ex.Message}";
+            }
+        }
+        else
+        {
+            try
+            {
+                var newId = await UsuarioRepo.CreateAsync(model);
+                successMessage = $"Usuario \"{model.Nombre}\" creado correctamente. ID: {newId}";
+
+                model = new Usuario();
+                await LoadUsuariosAsync();
+            }
+            catch (Exception ex)
+            {
+                successMessage = $"Error al crear el usuario: {ex.Message}";
+            }
+        }
+    }
+
+    private void EditUsuario(Usuario u)
+    {
+        model = new Usuario
+        {
+            Correo = u.Correo,
+            Contrasena = u.Contrasena,
+            Nombre = u.Nombre,
+            Edad = u.Edad,
+            Saldo = u.Saldo,
+            SaldoAhorro = u.SaldoAhorro,
+            Administrador = u.Administrador
+        };
+        isEditing = true;
+        editContext = new EditContext(model);
+    }
+
+    private void CancelEdit()
+    {
+        model = new Usuario();
+        isEditing = false;
+        editContext = new EditContext(model);
+    }
+
+    private async Task DeleteUsuario(int id)
+    {
+        try
+        {
+            var confirmed = await JS.InvokeAsync<bool>("confirm", $"¿Eliminar usuario con ID {id}?");
+            if (!confirmed)
+                return;
+
+            await UsuarioRepo.DeleteAsync(id);
+            successMessage = $"Usuario ID {id} eliminado.";
+            await LoadUsuariosAsync();
+        }
+        catch (Exception ex)
+        {
+            successMessage = $"Error al eliminar el usuario: {ex.Message}";
+        }
+    }
+
+    // Grid CRUD handlers
+    private void Grid_CustomizeEditModel(GridCustomizeEditModelEventArgs e)
+    {
+        if (e.IsNew)
+            e.EditModel = new Usuario();
+    }
+
+    private async Task SaveOrUpdateUsuarioAsync(Usuario usuario)
+    {
+        try
+        {
+            if (usuario.Id == 0)
+            {
+                var newId = await UsuarioRepo.CreateAsync(usuario);
+                usuario.Id = newId;
+                successMessage = $"Usuario \"{usuario.Nombre}\" creado. ID: {newId}";
+            }
+            else
+            {
+                await UsuarioRepo.UpdateAsync(usuario);
+                successMessage = $"Usuario \"{usuario.Nombre}\" actualizado. ID: {usuario.Id}";
+            }
+            await LoadUsuariosAsync();
+        }
+        catch (Exception ex)
+        {
+            successMessage = $"Error al guardar: {ex.Message}";
+        }
+    }
+
+    private async Task Grid_EditModelSaving(GridEditModelSavingEventArgs e)
+    {
+        var usuario = (Usuario)e.EditModel!;
+        await SaveOrUpdateUsuarioAsync(usuario);
+    }
+
+    private async Task Grid_DataItemDeleting(GridDataItemDeletingEventArgs e)
+    {
+        var usuario = (Usuario)e.DataItem!;
+        try
+        {
+            await UsuarioRepo.DeleteAsync(usuario.Id);
+            successMessage = $"Usuario ID {usuario.Id} eliminado.";
+            await LoadUsuariosAsync();
+        }
+        catch (Exception ex)
+        {
+            successMessage = $"Error al eliminar: {ex.Message}";
+        }
+    }
+
+    private async Task RegisterUsuario_Click()
+    {
+        if (editContext == null) 
+            editContext = new EditContext(model);
+
+        if (!editContext.Validate()) 
+        {
+            editContext.NotifyValidationStateChanged(); 
+            StateHasChanged();
+            return;
+        }
+
+        await SaveOrUpdateUsuarioAsync(model);
+
+        model = new Usuario();
+        editContext = new EditContext(model); 
+        isEditing = false;
+    }
+}
