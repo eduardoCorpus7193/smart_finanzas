@@ -197,13 +197,6 @@ else if (isAdmin == 2)
                     <DxFormLayoutItem Caption="Fecha del ingreso:" ColSpanMd="12">
                         @EditFormContext.GetEditor("Fecha")
                     </DxFormLayoutItem>
-                    <DxFormLayoutItem Caption="Usuario:" ColSpanMd="12">
-                        <DxComboBox Data="@usuarios"
-                                    ValueFieldName="Id"
-                                    TextFieldName="Nombre"
-                                    @bind-Value="ingresoDto.IdUsuario"
-                                    NullText="Seleccione usuario" />
-                    </DxFormLayoutItem>
                     <DxFormLayoutItem Caption="Categoria:" ColSpanMd="12">
                         <DxComboBox Data="@categoriasIngreso"
                                     ValueFieldName="Id"
@@ -273,13 +266,6 @@ else if (isAdmin == 2)
                                     TextFieldName="Nombre"
                                     @bind-Value="egresoDto.IdUsuario"
                                     NullText="Seleccione usuario" />
-                    </DxFormLayoutItem>
-                    <DxFormLayoutItem Caption="Categoria:" ColSpanMd="12">
-                        <DxComboBox Data="@categoriasEgreso"
-                                    ValueFieldName="Id"
-                                    TextFieldName="CategoriaEgreso"
-                                    @bind-Value="egresoDto.IdCategoria"
-                                    NullText="Seleccione categoría" />
                     </DxFormLayoutItem>
                 </DxFormLayout>
             </EditFormTemplate>

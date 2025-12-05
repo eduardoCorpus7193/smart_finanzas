@@ -67,16 +67,32 @@ CREATE TABLE Egresos (
         REFERENCES Usuarios (Id)
 );
 
+CREATE TABLE MetasFinancieras (
+    Id INT PRIMARY KEY IDENTITY(1,1),
+    Descripcion VARCHAR(120) NOT NULL,
+    CantidadObjetivo DECIMAL(12, 2) NOT NULL,
+    CantidadActual DECIMAL(12, 2) NOT NULL,
+    FechaEstimada DATETIME NOT NULL,
+    Porcentaje AS CantidadActual / CantidadObjetivo,
+    IdUsuario INT NOT NULL,
+    CONSTRAINT IdUsuarioMeta
+        FOREIGN KEY (IdUsuario)
+        REFERENCES Usuarios (ID)
+);
+
+insert into MetasFinancieras (Descripcion, CantidadObjetivo, CantidadActual, FechaEstimada, IdUsuario) 
+values ('Ahorro', 8000, 2000, '2025-12-12', 5);
+
 INSERT INTO catEgresos (CategoriaEgreso) VALUES ('Comida');
 INSERT INTO catEgresos (CategoriaEgreso) VALUES ('Agua');
 INSERT INTO catEgresos (CategoriaEgreso) VALUES ('Luz');
 INSERT INTO catEgresos (CategoriaEgreso) VALUES ('Gas');
 INSERT INTO catEgresos (CategoriaEgreso) VALUES ('Internet');
 INSERT INTO catEgresos (CategoriaEgreso) VALUES ('Gasolina/transporte');
-INSERT INTO catEgresos (CategoriaEgreso) VALUES ('Recreaci髇');
+INSERT INTO catEgresos (CategoriaEgreso) VALUES ('Recreaci贸n');
 
-INSERT INTO catIngresos (CategoriaIngreso) VALUES ('N髆ina');
-INSERT INTO catIngresos (CategoriaIngreso) VALUES ('Pr閟tamo');
+INSERT INTO catIngresos (CategoriaIngreso) VALUES ('N贸mina');
+INSERT INTO catIngresos (CategoriaIngreso) VALUES ('Pr茅stamo');
 INSERT INTO catIngresos (CategoriaIngreso) VALUES ('Trabajo extra');
 INSERT INTO catIngresos (CategoriaIngreso) VALUES ('Otros');
 
@@ -87,16 +103,16 @@ INSERT INTO Usuarios (Correo, Contrasena, Nombre, Saldo, SaldoAhorro, Edad, Admi
 ('eduardouser@gmail.com', 'password', 'Eduardo User', 15001, 5001, 29, 0);
 
 INSERT INTO Usuarios (Correo, Contrasena, Nombre, Saldo, SaldoAhorro, Edad, Administrador) VALUES 
-('juan.perez@email.com', '1234', 'Juan P閞ez', 2500.00, 500.00, 35, 1);
+('juan.perez@email.com', '1234', 'Juan P茅rez', 2500.00, 500.00, 35, 1);
 
 INSERT INTO Usuarios (Correo, Contrasena, Nombre, Saldo, SaldoAhorro, Edad, Administrador) VALUES 
-('ana.vargas@email.com', '1234', 'Ana G髆ez', 1500.50, 200.00, 28, 0);
+('ana.vargas@email.com', '1234', 'Ana G贸mez', 1500.50, 200.00, 28, 0);
 
 INSERT INTO Usuarios (Correo, Contrasena, Nombre, Saldo, SaldoAhorro, Edad, Administrador) VALUES 
-('juan@juan.com', '1234', 'Juan P閞ez', 25000.00, 500.00, 35, 1);
+('juan@juan.com', '1234', 'Juan P茅rez', 25000.00, 500.00, 35, 1);
 
 INSERT INTO Usuarios (Correo, Contrasena, Nombre, Saldo, SaldoAhorro, Edad, Administrador) VALUES 
-('ana@ana.com', '1234', 'Ana G髆ez', 15000.50, 200.00, 28, 0);
+('ana@ana.com', '1234', 'Ana G贸mez', 15000.50, 200.00, 28, 0);
 
 INSERT INTO Ingresos (CantidadIngreso, Fecha, IdCategoria, IdUsuario) VALUES (15000.00, '2025-11-30', 1, 5);
 INSERT INTO Ingresos (CantidadIngreso, Fecha, IdCategoria, IdUsuario) VALUES (2500.50, '2025-12-05', 3, 5);

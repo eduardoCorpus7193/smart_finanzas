@@ -180,23 +180,31 @@
                             <div class="containerPagos">
                                 <div class="centered-element">
 
-                                    <div class="e-sub">Transfiere parte del saldo del usuario seleccionado a su ahorro.</div>
+                                    <h4>Mueve dinero a tus metas.</h4>
 
 
                                     <!-- Editor numérico que asigna valor a transferAmount.
                                         - Min = 0 previene números negativos.
                                         - DisplayFormat = "n2" dos decimales.
                                       -->
+                                    <label for="transferAmountId" class="demo-text cw-480 mb-1">
+                                        Monto a transferir:
+                                    </label>
                                     <DxSpinEdit @bind-Value="transferAmount"
                                                 Min="0"
+                                                style="margin-bottom: 15px;"
                                                 Increment="1m"
                                                 DisplayFormat="n2"
-                                                CssClass="w-100" />
+                                                CssClass="w-100" 
+                                                InputId="transferAmountId" />
+                                    <label for="comboMeta" class="demo-text cw-480 mb-1">
+                                        Selecciona la meta:
+                                    </label>
                                     <DxComboBox Data="@metasFData"
                                                 TextFieldName="@nameof(MetaFinanciera.Descripcion)"
                                                 @bind-Value="@metaFinanciera"
                                                 CssClass="cw-480"
-                                                InputId="cbOverview" />
+                                                InputId="comboMeta" />
                                     <p class="demo-text cw-480 mt-3">
                                         @GetSelectedItemDescription()
                                     </p>
