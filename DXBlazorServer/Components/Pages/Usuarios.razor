@@ -57,13 +57,13 @@
                     <DxFormLayoutItem Caption="Correo:" ColSpanMd="12">
                         @EditFormContext.GetEditor("Correo")
                     </DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="Contraseña:" ColSpanMd="12">
+                        @EditFormContext.GetEditor("Contrasena")
+                    </DxFormLayoutItem>
 
                     @* Solo se muestra cuando es un nuevo usuario, si el id = 0 *@
                     @if (usuario is null || usuario.Id == 0)
                     {
-                        <DxFormLayoutItem Caption="Contraseña:" ColSpanMd="12">
-                            @EditFormContext.GetEditor("Contrasena")
-                        </DxFormLayoutItem>
                         <DxFormLayoutItem Caption="Saldo inicial:" ColSpanMd="6">
                             @EditFormContext.GetEditor("Saldo")
                         </DxFormLayoutItem>

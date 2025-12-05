@@ -26,8 +26,9 @@
 
     <h2>Ingresos</h2>
     <div class="grid-container mt-4 fade-in">
-        <DxGrid @ref="Grid"
+        <DxGrid @ref="GridIngresos"
                 Data="@DatosIngresos"
+                KeyFieldName="Id"
                 PageSize="15"
                 EditMode="GridEditMode.PopupEditForm"
                 ShowFilterRow="true"
@@ -38,7 +39,7 @@
                 EditModelSaving="Grid_EditModelSavingIngreso"
                 DataItemDeleting="Grid_DataItemDeletingIngreso">
             <Columns>
-                <DxGridCommandColumn Width="160px" />
+                <DxGridCommandColumn NewButtonVisible="true" EditButtonVisible="true" DeleteButtonVisible="true" Width="160px" />
                 <DxGridDataColumn FieldName="Id" Caption="ID" Width="60px" />
                 <DxGridDataColumn FieldName="CantidadIngreso" Caption="Cantidad ingreso" />
                 <DxGridDataColumn FieldName="Fecha" Caption="Fecha del ingreso" DisplayFormat="d" />
@@ -95,8 +96,9 @@
 
     <h2>Egresos</h2>
     <div class="grid-container mt-4 fade-in">
-        <DxGrid @ref="Grid"
+        <DxGrid @ref="GridEgresos"
                 Data="@DatosEgresos"
+                KeyFieldName="Id"
                 PageSize="15"
                 EditMode="GridEditMode.PopupEditForm"
                 ShowFilterRow="true"
@@ -107,7 +109,7 @@
                 EditModelSaving="Grid_EditModelSavingEgreso"
                 DataItemDeleting="Grid_DataItemDeletingEgreso">
             <Columns>
-                <DxGridCommandColumn Width="160px" />
+                <DxGridCommandColumn NewButtonVisible="true" EditButtonVisible="true" DeleteButtonVisible="true" Width="160px" />
                 <DxGridDataColumn FieldName="Id" Caption="ID" Width="60px" />
                 <DxGridDataColumn FieldName="CantidadEgreso" Caption="Cantidad egreso" />
                 <DxGridDataColumn FieldName="Fecha" Caption="Fecha del egreso" DisplayFormat="d" />
@@ -163,8 +165,9 @@ else if (isAdmin == 2)
 
     <h2>Ingresos</h2>
     <div class="grid-container mt-4 fade-in">
-        <DxGrid @ref="Grid"
+        <DxGrid @ref="GridIngresos"
                 Data="@DatosIngresos"
+                KeyFieldName="Id"
                 PageSize="15"
                 EditMode="GridEditMode.PopupEditForm"
                 ShowFilterRow="true"
@@ -175,7 +178,7 @@ else if (isAdmin == 2)
                 EditModelSaving="Grid_EditModelSavingIngreso"
                 DataItemDeleting="Grid_DataItemDeletingIngreso">
             <Columns>
-                <DxGridCommandColumn Width="160px" />
+                <DxGridCommandColumn NewButtonVisible="true" EditButtonVisible="true" DeleteButtonVisible="true" Width="160px" />
                 <DxGridDataColumn FieldName="Id" Caption="ID" Width="60px" />
                 <DxGridDataColumn FieldName="CantidadIngreso" Caption="Cantidad ingreso" />
                 <DxGridDataColumn FieldName="Fecha" Caption="Fecha del ingreso" DisplayFormat="d" />
@@ -232,8 +235,9 @@ else if (isAdmin == 2)
 
     <h2>Egresos</h2>
     <div class="grid-container mt-4 fade-in">
-        <DxGrid @ref="Grid"
+        <DxGrid @ref="GridEgresos"
                 Data="@DatosEgresos"
+                KeyFieldName="Id"
                 PageSize="15"
                 EditMode="GridEditMode.PopupEditForm"
                 ShowFilterRow="true"
@@ -244,7 +248,7 @@ else if (isAdmin == 2)
                 EditModelSaving="Grid_EditModelSavingEgreso"
                 DataItemDeleting="Grid_DataItemDeletingEgreso">
             <Columns>
-                <DxGridCommandColumn Width="160px" />
+                <DxGridCommandColumn NewButtonVisible="true" EditButtonVisible="true" DeleteButtonVisible="true" Width="160px" />
                 <DxGridDataColumn FieldName="Id" Caption="ID" Width="60px" />
                 <DxGridDataColumn FieldName="CantidadEgreso" Caption="Cantidad egreso" />
                 <DxGridDataColumn FieldName="Fecha" Caption="Fecha del egreso" DisplayFormat="d" />
@@ -298,7 +302,10 @@ else if (isAdmin == 0)
 
 }
 @code {
-    private DxGrid? Grid;
+    private DxGrid? GridIngresos;
+    private DxGrid? GridEgresos;
+    private DxGrid? GridIngresos2;
+    private DxGrid? GridEgresos2;
     private string? successMessage;
     private Usuario? selectedUsuario;
 
@@ -321,22 +328,24 @@ else if (isAdmin == 0)
     IEnumerable<IngresoDto>? DatosIngresos { get; set; }
     IEnumerable<EgresoDto>? DatosEgresos { get; set; }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnInitializedAsync()
     {
-        //Verificar rol del usuario
+        // //Verificar rol del usuario
         var admin = await ProtectedSessionStore.GetAsync<int>("admin");
         var nombreUser = await ProtectedSessionStore.GetAsync<string>("nombre");
         var idUser = await ProtectedSessionStore.GetAsync<int>("userIdStored");
-        idUsuarioActual = idUser.Value;
-        selectedUsuario = await UsuarioRepo.GetByIdAsync(idUsuarioActual);
+
+        idUsuarioActual = idUser.Success ? idUser.Value : 0;
+        selectedUsuario = idUsuarioActual > 0 ? await UsuarioRepo.GetByIdAsync(idUsuarioActual) : null;
+
         await LoadLookupsAsync();
         await LoadIngresosAsync();
         await LoadEgresosAsync();
-        nombreUsuario = nombreUser.Value;
-        if (admin.Value == 1)
+
+        nombreUsuario = nombreUser.Success ? (nombreUser.Value ?? string.Empty) : string.Empty;
+        if (admin.Success && admin.Value == 1)
         {
             isAdmin = 1;
-            StateHasChanged();
         }
         else
         {
@@ -344,29 +353,6 @@ else if (isAdmin == 0)
             StateHasChanged();
             await Task.Delay(2000);
         }
-    }
-
-    protected override async Task OnInitializedAsync()
-    {
-        // //Verificar rol del usuario
-        // var admin = await ProtectedSessionStore.GetAsync<int>("admin");
-        // var nombreUser = await ProtectedSessionStore.GetAsync<string>("nombre");
-        // nombreUsuario = nombreUser.Value;
-        // if (admin.Value == 1)
-        // {
-        //     isAdmin = 1;
-        //     await LoadLookupsAsync();
-        //     await LoadIngresosAsync();
-        //     await LoadEgresosAsync();
-        //     StateHasChanged();
-        // }
-        // else
-        // {
-        //     isAdmin = 2;
-        //     StateHasChanged();
-        //     await Task.Delay(2000);
-        //     Navigation.NavigateTo("/");
-        // }
     }
 
     private async Task LoadLookupsAsync()

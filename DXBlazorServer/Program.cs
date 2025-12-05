@@ -39,6 +39,8 @@ builder.Services.AddScoped<IEgresoRepository, EgresoRepository>(sp =>
     new EgresoRepository(sp.GetRequiredService<IDbConnection>()));
 builder.Services.AddScoped<IPagosRecurrentesRepository, PagosRecurrentesRepository>(sp =>
     new PagosRecurrentesRepository(sp.GetRequiredService<IDbConnection>()));
+builder.Services.AddScoped<IMetaFinancieraRepository, MetaFinancieraRepository>(sp =>
+    new MetaFinancieraRepository(sp.GetRequiredService<IDbConnection>()));
 
 var app = builder.Build();
 if (!app.Environment.IsDevelopment())
